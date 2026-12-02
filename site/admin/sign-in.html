@@ -71,15 +71,11 @@
 <body class="textured-bg min-h-screen text-[#2F0B13] font-sans antialiased flex flex-col justify-between selection:bg-[#4A1521] selection:text-[#FAF6F0]">
 <!-- BEGIN: TopBar -->
 <header class="w-full px-6 py-4 flex justify-between items-center z-10">
-<div class="flex items-center space-x-2 text-xs tracking-widest uppercase font-medium text-stone-600">
-<span class="inline-block w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
-<span class="text-[11px] font-sans">Node: <span class="text-[#4A1521] font-semibold">Vault WB-092</span> • SSL 4096-bit</span>
-</div>
-<a class="inline-flex items-center space-x-1.5 text-xs tracking-wider uppercase text-stone-600 hover:text-[#4A1521] transition-colors py-1 px-3 border border-stone-300 rounded hover:border-[#4A1521]/40 bg-white/50 backdrop-blur-sm" href="../">
+<a class="inline-flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-[#FAF6F0] bg-[#4A1521] hover:bg-[#2F0B13] transition-colors py-2.5 px-5 rounded-full shadow-md hover:shadow-lg" href="../">
 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
 <path d="M10 19l-7-7m0 0l7-7m-7 7h18" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path>
 </svg>
-<span>Public Boutique</span>
+<span>Home Page</span>
 </a>
 </header>
 <!-- END: TopBar -->
@@ -102,13 +98,8 @@
 <div class="heritage-border-corner bottom-2 right-2 border-b-2 border-r-2"></div>
 <!-- BEGIN: BrandHeader -->
 <div class="text-center flex flex-col items-center mb-8">
-<!-- Logo Emblem Silhouette Preview from Brand Identity -->
-<div class="mb-3 relative group">
-<div class="w-16 h-16 rounded-full border border-[#C5A059]/40 bg-[#FAF6F0] p-1 flex items-center justify-center shadow-inner overflow-hidden">
-<img alt="KADHA Emblem" class="w-full h-full object-cover object-top scale-125 filter contrast-125 hover:scale-110 transition-transform duration-500" src="../assets/stitch/signin-emblem.jpg"/>
-</div>
-<div class="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-[2px] bg-[#C5A059]"></div>
-</div>
+<!-- KADHA logo -->
+<img alt="KADHA Logo" class="w-20 h-20 object-cover rounded-md shadow-md mb-3" src="../assets/stitch/signin-logo.png"/>
 <!-- Brand Name & Tagline -->
 <h1 class="text-3xl font-serif tracking-[0.22em] text-[#4A1521] uppercase font-semibold mt-1">
           KADHA
@@ -125,10 +116,7 @@
 <span class="h-[1px] w-12 bg-gradient-to-l from-transparent to-[#C5A059]"></span>
 </div>
 <p class="font-serif italic text-stone-600 text-sm tracking-wide">
-          Atelier Curatorial Console
-        </p>
-<p class="text-stone-500 text-[11px] font-sans mt-0.5 tracking-normal max-w-[280px]">
-          Sign in to access loom registry, dispatch vaults &amp; artisan guild records.
+          Customer Sign In
         </p>
 </div>
 <!-- END: BrandHeader -->
@@ -159,7 +147,7 @@
             </a>
 </div>
 <div class="relative">
-<input class="w-full text-sm py-2.5 px-3 bg-white/90 border border-[#D9CEBA] rounded text-[#2F0B13] placeholder-stone-400 focus:outline-none focus:ring-1 focus:ring-[#4A1521] focus:border-[#4A1521] transition shadow-sm font-mono tracking-wider" id="admin-password" name="password" placeholder="Enter cryptographic secret" required="" type="password"/>
+<input class="w-full text-sm py-2.5 px-3 bg-white/90 border border-[#D9CEBA] rounded text-[#2F0B13] placeholder-stone-400 focus:outline-none focus:ring-1 focus:ring-[#4A1521] focus:border-[#4A1521] transition shadow-sm" id="admin-password" name="password" placeholder="Enter cryptographic secret" required="" type="password"/>
 <button aria-label="Toggle password visibility" class="absolute inset-y-0 right-0 pr-3 flex items-center text-stone-400 hover:text-stone-700 focus:outline-none" id="togglePassword" type="button">
 <svg class="h-4 w-4" fill="none" id="eyeIcon" stroke="currentColor" viewbox="0 0 24 24">
 <path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path>
@@ -172,7 +160,7 @@
 <div class="flex items-center justify-between pt-1">
 <label class="flex items-center text-[12px] text-stone-600 cursor-pointer">
 <input checked="" class="rounded border-[#C5A059]/60 text-[#4A1521] focus:ring-[#4A1521]/40 h-3.5 w-3.5 bg-white" type="checkbox"/>
-<span class="ml-2 select-none">Preserve workstation session</span>
+<span class="ml-2 select-none">Keep me signed in on this device</span>
 </label>
 </div>
 <!-- Submit Button (Crimson Maroon Velvet matching reference and specs) -->
@@ -192,7 +180,7 @@
 <svg class="w-3.5 h-3.5 text-[#C5A059] mr-1" fill="currentColor" viewbox="0 0 20 20">
 <path clip-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" fill-rule="evenodd"></path>
 </svg>
-          GI Loom Verified
+          Secure Sign In
         </span>
 <a class="text-[#855E2B] hover:underline" href="#">Guild Support Desk</a>
 </div>
@@ -203,10 +191,6 @@
 <footer class="w-full py-5 text-center text-stone-500 text-xs tracking-wider">
 <div class="max-w-xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-4">
 <span>© 2026 KADHA: The Vasthra Edit</span>
-<span class="hidden sm:inline text-stone-400">•</span>
-<span>Handcrafted Heritage Textiles</span>
-<span class="hidden sm:inline text-stone-400">•</span>
-<span class="text-[#855E2B]">Artisan Fair Craft Certified</span>
 </div>
 </footer>
 <!-- END: SiteFooter -->
