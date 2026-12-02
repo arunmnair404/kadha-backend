@@ -7,3 +7,6 @@ backend/data/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Frontend checked out by the deploy workflow (kept in its own repository)
+frontend/

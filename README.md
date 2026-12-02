@@ -128,3 +128,5 @@ npm run build
 The main storefront is now the Angular site. The HTML version runs at `/classic/`.
 
 The Angular site covers the homepage, the catalogue (filters, search, sorting, pagination), product pages with reviews, PIN delivery check and suggestions, the bag with coupons and gift wrap, checkout, accounts, order tracking, and the policy pages. The admin panel stays as the HTML pages under `/admin`.
+
+# Deployment setup notes are in deploy/SETUP.md

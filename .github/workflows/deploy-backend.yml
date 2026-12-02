@@ -1,0 +1,80 @@
+name: Deploy backend
+
+# Builds the store image (backend + Angular storefront + HTML site) and deploys it to Cloud Run.
+# Runs on pushes to main, on manual runs, and when the frontend repository reports a change.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  repository_dispatch:
+    types: [frontend-updated]
+
+permissions:
+  contents: read
+  id-token: write   # keyless login to Google Cloud (Workload Identity Federation)
+
+concurrency:
+  group: deploy-kadha-store
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: kadha-store-prod
+  REGION: asia-south1
+  AR_REPO: kadha
+  SERVICE: kadha-store
+  SQL_INSTANCE: kadha-store-prod:asia-south1:kadha-db
+  IMAGE: asia-south1-docker.pkg.dev/kadha-store-prod/kadha/kadha-store
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the backend
+        uses: actions/checkout@v4
+
+      - name: Check out the frontend into ./frontend
+        uses: actions/checkout@v4
+        with:
+          repository: arunmnair404/kadha-frontend
+          token: ${{ secrets.FRONTEND_READ_TOKEN }}
+          path: frontend
+
+      - name: Run backend tests
+        run: |
+          cd backend
+          mvn -q -B test
+
+      - name: Log in to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+
+      - name: Allow Docker to push to Artifact Registry
+        run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --quiet
+
+      - name: Build the image
+        run: |
+          docker build -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" .
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy "$SERVICE" \
+            --image "$IMAGE:$GITHUB_SHA" \
+            --region "$REGION" \
+            --platform managed \
+            --add-cloudsql-instances "$SQL_INSTANCE" \
+            --set-env-vars "SPRING_PROFILES_ACTIVE=prod,DB_USER=kadha_app,DB_URL=jdbc:postgresql:///kadha?cloudSqlInstance=$SQL_INSTANCE&socketFactory=com.google.cloud.sql.postgres.SocketFactory,MAIL_ENABLED=true,MAIL_HOST=smtp.gmail.com,MAIL_PORT=587,MAIL_USERNAME=${{ vars.MAIL_USERNAME }},MAIL_FROM=${{ vars.MAIL_FROM }}" \
+            --set-secrets "DB_PASSWORD=kadha-db-password:latest,ADMIN_PASSWORD=kadha-admin-password:latest,MAIL_PASSWORD=kadha-mail-password:latest" \
+            --allow-unauthenticated
+
+      - name: Show the live address
+        run: gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)'

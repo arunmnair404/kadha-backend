@@ -1,12 +1,11 @@
 # KADHA store image: Java backend, Angular storefront and the HTML site (under /classic) with admin.
 # Build from the root of this repository:  docker build -t kadha-store .
-# The Angular storefront is cloned from its GitHub repository during the build.
+# The Angular storefront is copied into ./frontend before the build.
 
 FROM node:24-alpine AS web
-RUN apk add --no-cache git
-ARG FRONTEND_REPO=https://github.com/arunmnair404/kadha-frontend.git
 WORKDIR /web
-RUN git clone --depth 1 "$FRONTEND_REPO" .
+# The frontend repository is checked out into ./frontend before the build (see the GitHub Actions workflow).
+COPY frontend/ ./
 RUN npm ci && npx ng build
 
 FROM maven:3.9-eclipse-temurin-17 AS build
