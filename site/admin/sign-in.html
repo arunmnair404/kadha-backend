@@ -68,19 +68,19 @@
   </style>
 <!-- END: Custom Stylesheets -->
 </head>
-<body class="textured-bg min-h-screen text-[#2F0B13] font-sans antialiased flex flex-col justify-between selection:bg-[#4A1521] selection:text-[#FAF6F0]">
+<body class="min-h-screen text-[#2F0B13] font-sans antialiased flex flex-col selection:bg-[#4A1521] selection:text-[#FAF6F0] bg-cover bg-center bg-no-repeat" style="background-image: linear-gradient(rgba(47,11,19,0.45), rgba(47,11,19,0.45)), url('../assets/stitch/signin-bg-clean.webp');">
 <!-- BEGIN: TopBar -->
-<header class="w-full px-6 py-4 flex justify-between items-center z-10">
-<a class="inline-flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-[#FAF6F0] bg-[#4A1521] hover:bg-[#2F0B13] transition-colors py-2.5 px-5 rounded-full shadow-md hover:shadow-lg" href="../">
-<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
-<path d="M10 19l-7-7m0 0l7-7m-7 7h18" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path>
+<header class="w-full px-6 py-3 flex justify-between items-center z-10">
+<a class="inline-flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-[#4A1521] bg-[#FAF6F0] border border-[#C5A059] hover:bg-[#4A1521] hover:text-[#FAF6F0] transition-colors py-2.5 px-5 rounded-full shadow-sm hover:shadow-md" href="../">
+<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+<path d="M3 10.5L12 3l9 7.5V21h-6v-6H9v6H3z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path>
 </svg>
 <span>Home Page</span>
 </a>
 </header>
 <!-- END: TopBar -->
 <!-- BEGIN: MainContent -->
-<main class="flex-grow flex items-center justify-center px-4 py-8 relative">
+<main class="flex items-center justify-center px-4 py-4 relative">
 <!-- Subtle Ambient Heritage Flourish Background Graphic -->
 <div class="absolute inset-0 flex items-center justify-center opacity-[0.035] pointer-events-none overflow-hidden">
 <svg fill="currentColor" height="600" viewbox="0 0 100 100" width="600">
@@ -90,16 +90,16 @@
 </svg>
 </div>
 <!-- Atelier Sign-in Card -->
-<section class="atelier-card relative w-full max-w-[460px] bg-[#FAF6F0] rounded-lg p-8 sm:p-10 border border-[#E8DEC8]/80 backdrop-blur-sm">
+<section class="atelier-card relative w-full max-w-[340px] bg-[#FAF6F0] rounded-lg p-5 sm:p-6 border border-[#E8DEC8]/80 backdrop-blur-sm">
 <!-- Decorative Ornate Corner Borders -->
 <div class="heritage-border-corner top-2 left-2 border-t-2 border-l-2"></div>
 <div class="heritage-border-corner top-2 right-2 border-t-2 border-r-2"></div>
 <div class="heritage-border-corner bottom-2 left-2 border-b-2 border-l-2"></div>
 <div class="heritage-border-corner bottom-2 right-2 border-b-2 border-r-2"></div>
 <!-- BEGIN: BrandHeader -->
-<div class="text-center flex flex-col items-center mb-8">
+<div class="text-center flex flex-col items-center mb-4">
 <!-- KADHA logo -->
-<img alt="KADHA Logo" class="w-20 h-20 object-cover rounded-md shadow-md mb-3" src="../assets/stitch/signin-logo.png"/>
+<img alt="KADHA Logo" class="w-16 h-16 object-cover rounded-md shadow-md mb-2" src="../assets/stitch/signin-logo.png"/>
 <!-- Brand Name & Tagline -->
 <h1 class="text-3xl font-serif tracking-[0.22em] text-[#4A1521] uppercase font-semibold mt-1">
           KADHA
@@ -108,7 +108,7 @@
           The Vasthra Edit
         </p>
 <!-- Lotus Ornamental Motif Divider -->
-<div class="w-full flex items-center justify-center my-3 text-[#C5A059]">
+<div class="w-full flex items-center justify-center my-1 text-[#C5A059]">
 <span class="h-[1px] w-12 bg-gradient-to-r from-transparent to-[#C5A059]"></span>
 <svg class="w-5 h-5 mx-2 text-[#C5A059]" fill="currentColor" viewbox="0 0 24 24">
 <path d="M12 3C11 7 8 10 3 11C8 12 11 15 12 19C13 15 16 12 21 11C16 10 13 7 12 3Z"></path>
@@ -121,7 +121,7 @@
 </div>
 <!-- END: BrandHeader -->
 <!-- BEGIN: AuthenticationForm -->
-<form action="#" class="space-y-4" method="POST" id="signinForm">
+<form action="#" class="space-y-3" method="POST" id="signinForm">
 <!-- Curator ID / Email Field -->
 <div class="space-y-1.5 text-left">
 <label class="block text-[11px] uppercase tracking-wider font-semibold text-stone-700" for="curator-id">
@@ -175,7 +175,7 @@
 </form>
 <!-- END: AuthenticationForm -->
 <!-- Secondary Heritage Footer inside Card -->
-<div class="mt-8 pt-4 border-t border-[#E8DEC8] flex items-center justify-between text-[11px] text-stone-500 font-sans">
+<div class="mt-4 pt-3 border-t border-[#E8DEC8] flex items-center justify-between text-[11px] text-stone-500 font-sans">
 <span class="flex items-center">
 <svg class="w-3.5 h-3.5 text-[#C5A059] mr-1" fill="currentColor" viewbox="0 0 20 20">
 <path clip-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" fill-rule="evenodd"></path>
@@ -184,15 +184,11 @@
         </span>
 <a class="text-[#855E2B] hover:underline" href="#">Guild Support Desk</a>
 </div>
+<p class="mt-2 text-center text-[10px] tracking-wider text-stone-500">© 2026 KADHA: The Vasthra Edit</p>
 </section>
 </main>
 <!-- END: MainContent -->
 <!-- BEGIN: SiteFooter -->
-<footer class="w-full py-5 text-center text-stone-500 text-xs tracking-wider">
-<div class="max-w-xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-4">
-<span>© 2026 KADHA: The Vasthra Edit</span>
-</div>
-</footer>
 <!-- END: SiteFooter -->
 <!-- BEGIN: PasswordToggleScript -->
 <script data-purpose="toggle-password-visibility">
