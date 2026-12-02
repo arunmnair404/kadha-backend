@@ -137,10 +137,10 @@
 <!-- Curator ID / Email Field -->
 <div class="space-y-1.5 text-left">
 <label class="block text-[11px] uppercase tracking-wider font-semibold text-stone-700" for="curator-id">
-            Curator Identity / Desk ID
+            Username
           </label>
 <div class="relative">
-<input class="w-full text-sm py-2.5 px-3 bg-white/90 border border-[#D9CEBA] rounded text-[#2F0B13] placeholder-stone-400 focus:outline-none focus:ring-1 focus:ring-[#4A1521] focus:border-[#4A1521] transition shadow-sm" id="curator-id" name="curator-id" placeholder="e.g. curator@kadha.atelier" type="text"/>
+<input class="w-full text-sm py-2.5 px-3 bg-white/90 border border-[#D9CEBA] rounded text-[#2F0B13] placeholder-stone-400 focus:outline-none focus:ring-1 focus:ring-[#4A1521] focus:border-[#4A1521] transition shadow-sm" id="curator-id" name="username" placeholder="Your username" autocomplete="username" required type="text"/>
 <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-stone-400">
 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewbox="0 0 24 24">
 <path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path>
@@ -239,7 +239,7 @@
 
 <script>
 // Connects this sign-in page to the store's admin login (/api/admin/login).
-// The backend checks the admin password; the curator identity is for display.
+// Each staff member signs in with their own username and password.
 (function () {
   var form = document.getElementById("signinForm");
   if (!form) return;
@@ -254,12 +254,14 @@
     fetch("/api/admin/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: document.getElementById("admin-password").value })
+      body: JSON.stringify({ username: document.getElementById("curator-id").value, password: document.getElementById("admin-password").value })
     }).then(function (r) {
       return r.json().then(function (d) { return { ok: r.ok, d: d }; });
     }).then(function (res) {
       if (res.ok) {
         sessionStorage.setItem("kd-admin", res.d.token);
+        sessionStorage.setItem("kd-admin-name", res.d.name || "");
+        sessionStorage.setItem("kd-admin-role", res.d.role || "");
         window.location.href = "operations.html";
       } else {
         note.textContent = res.d.error || "The key was not accepted.";

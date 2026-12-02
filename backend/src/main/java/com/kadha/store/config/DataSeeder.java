@@ -11,14 +11,18 @@ public class DataSeeder implements CommandLineRunner {
 
     private final StoreService store;
     private final String seedFile;
+    private final String adminPassword;
 
-    public DataSeeder(StoreService store, @Value("${kadha.seed-file}") String seedFile) {
+    public DataSeeder(StoreService store, @Value("${kadha.seed-file}") String seedFile,
+                      @Value("${kadha.admin-password}") String adminPassword) {
         this.store = store;
         this.seedFile = seedFile;
+        this.adminPassword = adminPassword;
     }
 
     @Override
     public void run(String... args) {
+        store.seedOwner(adminPassword);
         if (!store.hasSettings()) store.saveDefaults();
         if (!store.hasProducts()) store.seedProducts(store.readSeed(seedFile));
     }

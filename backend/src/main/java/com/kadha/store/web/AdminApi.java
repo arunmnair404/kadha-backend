@@ -30,7 +30,45 @@ public class AdminApi {
 
     @PostMapping("/login")
     public Map<String, Object> login(@RequestBody Map<String, Object> body) {
-        return Map.of("token", store.adminLogin(String.valueOf(body.getOrDefault("password", ""))));
+        String token = store.adminLogin(String.valueOf(body.getOrDefault("username", "")), String.valueOf(body.getOrDefault("password", "")));
+        var u = store.adminForToken(token);
+        return Map.of("token", token, "name", u.getDisplayName(), "role", u.getRole(), "username", u.getUsername());
+    }
+
+    @GetMapping("/staff")
+    public java.util.List<Map<String, Object>> staff(@RequestHeader(value = "Authorization", required = false) String auth) {
+        requireAdmin(auth);
+        return store.listStaff();
+    }
+
+    @PostMapping("/staff")
+    public Map<String, Object> addStaff(@RequestHeader(value = "Authorization", required = false) String auth,
+                                        @RequestBody Map<String, Object> body) {
+        requireOwner(auth);
+        return store.createStaff(body);
+    }
+
+    @PutMapping("/staff/{id}/password")
+    public Map<String, Object> staffPassword(@RequestHeader(value = "Authorization", required = false) String auth,
+                                             @PathVariable String id, @RequestBody Map<String, Object> body) {
+        requireOwner(auth);
+        store.setStaffPassword(id, String.valueOf(body.getOrDefault("password", "")));
+        return Map.of("ok", true);
+    }
+
+    @DeleteMapping("/staff/{id}")
+    public Map<String, Object> removeStaff(@RequestHeader(value = "Authorization", required = false) String auth,
+                                           @PathVariable String id) {
+        requireOwner(auth);
+        store.deleteStaff(id, store.adminForToken(Auth.token(auth)).getId());
+        return Map.of("ok", true);
+    }
+
+    private void requireOwner(String auth) {
+        requireAdmin(auth);
+        if (!store.isOwner(Auth.token(auth))) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only an owner can manage staff accounts.");
+        }
     }
 
     @GetMapping("/state")

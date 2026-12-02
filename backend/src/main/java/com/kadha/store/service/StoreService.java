@@ -40,13 +40,15 @@ public class StoreService {
     private final String adminPassword;
     private final EmailService mailer;
     private final SecureRandom random = new SecureRandom();
-    private volatile String adminToken;
+    private final AdminUserRepository admins;
+    private final java.util.Map<String, String> adminSessions = new java.util.concurrent.ConcurrentHashMap<>();
 
     public StoreService(ProductRepository products, ReviewRepository reviews, UserRepository users,
                         TokenRepository tokens, OrderRepository orders, SettingRepository settings,
                         ObjectMapper json, @Value("${kadha.admin-password}") String adminPassword,
-                        EmailService mailer) {
+                        EmailService mailer, AdminUserRepository admins) {
         this.mailer = mailer;
+        this.admins = admins;
         this.products = products;
         this.reviews = reviews;
         this.users = users;
@@ -432,16 +434,100 @@ public class StoreService {
 
     // ---------- admin ----------
 
-    public String adminLogin(String password) {
-        if (!sameText(password, adminPassword)) {
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "Wrong password.");
+    /** Signs a staff member in with username and password. Returns the session token. */
+    public String adminLogin(String username, String password) {
+        AdminUser u = admins.findByUsername(username == null ? "" : username.trim().toLowerCase(Locale.ROOT)).orElse(null);
+        if (u == null || !sameText(hashPassword(password == null ? "" : password, u.getSalt()), u.getHash())) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Username or password is not right.");
         }
-        adminToken = randomHex(24);
-        return adminToken;
+        String token = randomHex(24);
+        adminSessions.put(token, u.getId());
+        return token;
+    }
+
+    public AdminUser adminForToken(String token) {
+        if (token == null || token.isEmpty()) return null;
+        String id = adminSessions.get(token);
+        return id == null ? null : admins.findById(id).orElse(null);
     }
 
     public boolean isAdmin(String token) {
-        return adminToken != null && token != null && sameText(token, adminToken);
+        return adminForToken(token) != null;
+    }
+
+    public boolean isOwner(String token) {
+        AdminUser u = adminForToken(token);
+        return u != null && "owner".equals(u.getRole());
+    }
+
+    public List<Map<String, Object>> listStaff() {
+        return admins.findAll().stream().sorted(Comparator.comparing(AdminUser::getUsername)).map(this::staffView).toList();
+    }
+
+    private Map<String, Object> staffView(AdminUser u) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", u.getId());
+        m.put("username", u.getUsername());
+        m.put("name", u.getDisplayName());
+        m.put("role", u.getRole());
+        return m;
+    }
+
+    @Transactional
+    public Map<String, Object> createStaff(Map<String, Object> body) {
+        String username = str(body, "username").trim().toLowerCase(Locale.ROOT);
+        String name = clip(body.get("name"), 80);
+        String password = str(body, "password");
+        String role = "owner".equals(str(body, "role")) ? "owner" : "editor";
+        if (!username.matches("[a-z0-9._-]{3,40}")) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Username must be 3 to 40 letters, numbers, dots, dashes or underscores.");
+        }
+        if (password.length() < 8) throw new ApiException(HttpStatus.BAD_REQUEST, "Password must be at least 8 characters.");
+        if (name.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "Enter a name for this person.");
+        if (admins.findByUsername(username).isPresent()) throw new ApiException(HttpStatus.CONFLICT, "That username is already taken.");
+        AdminUser u = new AdminUser();
+        u.setId(randomHex(6));
+        u.setUsername(username);
+        u.setDisplayName(name);
+        u.setRole(role);
+        u.setSalt(randomHex(16));
+        u.setHash(hashPassword(password, u.getSalt()));
+        admins.save(u);
+        return staffView(u);
+    }
+
+    @Transactional
+    public void setStaffPassword(String id, String password) {
+        AdminUser u = admins.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Not found"));
+        if (password == null || password.length() < 8) throw new ApiException(HttpStatus.BAD_REQUEST, "Password must be at least 8 characters.");
+        u.setSalt(randomHex(16));
+        u.setHash(hashPassword(password, u.getSalt()));
+        admins.save(u);
+    }
+
+    @Transactional
+    public void deleteStaff(String id, String actingId) {
+        AdminUser u = admins.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Not found"));
+        if (id.equals(actingId)) throw new ApiException(HttpStatus.BAD_REQUEST, "You cannot remove the account you are signed in with.");
+        if ("owner".equals(u.getRole()) && admins.findAll().stream().filter(x -> "owner".equals(x.getRole())).count() <= 1) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Keep at least one owner account.");
+        }
+        admins.delete(u);
+        adminSessions.values().removeIf(id::equals);
+    }
+
+    /** First run: create the owner account from ADMIN_PASSWORD (username "admin") if no staff exist. */
+    @Transactional
+    public void seedOwner(String password) {
+        if (admins.count() > 0) return;
+        AdminUser u = new AdminUser();
+        u.setId(randomHex(6));
+        u.setUsername("admin");
+        u.setDisplayName("Owner");
+        u.setRole("owner");
+        u.setSalt(randomHex(16));
+        u.setHash(hashPassword(password, u.getSalt()));
+        admins.save(u);
     }
 
     public Map<String, Object> adminState() {
@@ -452,6 +538,7 @@ public class StoreService {
         }).toList());
         out.put("orders", orders.findAllByOrderByCreatedAtDesc().stream().map(this::orderView).toList());
         out.put("users", users.findAll().stream().map(this::publicUser).toList());
+        out.put("staff", listStaff());
         out.put("settings", getSettings());
         out.put("pages", allPages());
         List<Map<String, Object>> rs = new ArrayList<>();
