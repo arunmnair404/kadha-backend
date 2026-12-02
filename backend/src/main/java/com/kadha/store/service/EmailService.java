@@ -12,8 +12,10 @@ import com.kadha.store.domain.AppUser;
 import com.kadha.store.domain.StoreOrder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.ObjectProvider;
+import jakarta.mail.internet.MimeMessage;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +42,7 @@ public class EmailService {
     private final String from;
     private final String storeName;
     private final long abandonHours;
+    private final String siteUrl;
     private final SecureRandom random = new SecureRandom();
 
     private final ProductRepository products;
@@ -51,7 +54,9 @@ public class EmailService {
                         @Value("${kadha.mail.enabled}") boolean enabled,
                         @Value("${kadha.mail.from}") String from,
                         @Value("${kadha.mail.store-name}") String storeName,
-                        @Value("${kadha.mail.abandon-hours}") long abandonHours) {
+                        @Value("${kadha.mail.abandon-hours}") long abandonHours,
+                        @Value("${kadha.site-url:https://kadhathevasthraedit.com}") String siteUrl) {
+        this.siteUrl = siteUrl;
         this.emails = emails;
         this.carts = carts;
         this.users = users;
@@ -68,12 +73,19 @@ public class EmailService {
 
     @Transactional
     public void enqueue(String to, String subject, String body) {
+        enqueue(to, subject, body, null);
+    }
+
+    /** Queues an email with a plain-text body and an optional HTML version. */
+    @Transactional
+    public void enqueue(String to, String subject, String body, String html) {
         if (to == null || !to.contains("@")) return;
         EmailMessage m = new EmailMessage();
         m.setId(randomId());
         m.setToAddress(to);
         m.setSubject(subject);
         m.setBody(body);
+        m.setHtmlBody(html);
         m.setStatus(enabled ? "queued" : "logged");
         emails.save(m);
     }
@@ -101,7 +113,20 @@ public class EmailService {
                 + "Payment is on hold. Our team will contact you to complete payment before dispatch.\n\n"
                 + "You can follow your order with the order number and this email address on our tracking page.\n\n"
                 + storeName;
-        enqueue(o.getCustomerEmail(), "Order " + o.getNumber() + " received", body);
+        enqueue(o.getCustomerEmail(), "Order " + o.getNumber() + " received", body,
+                EmailTemplates.order(o, storeName, siteUrl, heroImage(o)));
+    }
+
+    /** Full address of the first item's photo, or null if it has none. */
+    private String heroImage(StoreOrder o) {
+        for (var line : o.getLines()) {
+            if (line.getProductId() == null) continue;
+            String image = products.findById(line.getProductId()).map(p -> p.getImage()).orElse(null);
+            if (image == null || image.isBlank()) continue;
+            if (image.startsWith("http://") || image.startsWith("https://")) return image;
+            return siteUrl + "/" + image.replaceFirst("^/+", "");
+        }
+        return null;
     }
 
     public void statusUpdate(StoreOrder o, String statusLabel) {
@@ -116,7 +141,7 @@ public class EmailService {
                 + "Welcome to " + storeName + ". Your account is ready.\n\n"
                 + "Your bag is saved between visits, and you can track orders from your account.\n\n"
                 + storeName;
-        enqueue(u.getEmail(), "Welcome to " + storeName, body);
+        enqueue(u.getEmail(), "Welcome to " + storeName, body, EmailTemplates.welcome(u, storeName, siteUrl));
     }
 
     private void abandonedCartReminder(AppUser u, List<String> names) {
@@ -194,12 +219,22 @@ public class EmailService {
         if (sender == null) return;
         for (EmailMessage m : emails.findByStatusOrderByCreatedAtAsc("queued")) {
             try {
-                SimpleMailMessage msg = new SimpleMailMessage();
-                msg.setFrom(from);
-                msg.setTo(m.getToAddress());
-                msg.setSubject(m.getSubject());
-                msg.setText(m.getBody());
-                sender.send(msg);
+                if (m.getHtmlBody() != null) {
+                    MimeMessage mime = sender.createMimeMessage();
+                    MimeMessageHelper helper = new MimeMessageHelper(mime, true, "UTF-8");
+                    helper.setFrom(from);
+                    helper.setTo(m.getToAddress());
+                    helper.setSubject(m.getSubject());
+                    helper.setText(m.getBody(), m.getHtmlBody());
+                    sender.send(mime);
+                } else {
+                    SimpleMailMessage msg = new SimpleMailMessage();
+                    msg.setFrom(from);
+                    msg.setTo(m.getToAddress());
+                    msg.setSubject(m.getSubject());
+                    msg.setText(m.getBody());
+                    sender.send(msg);
+                }
                 m.setStatus("sent");
                 m.setSentAt(Instant.now());
             } catch (Exception e) {
