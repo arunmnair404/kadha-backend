@@ -5,11 +5,8 @@
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <title>KADHA - Atelier Portal Sign In</title>
 <!-- Tailwind CSS v3 with Forms & Container Queries -->
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script src="../assets/vendor/tailwind-forms.js"></script>
 <!-- Google Fonts: Cormorant Garamond & Montserrat -->
-<link href="https://fonts.googleapis.com" rel="preconnect"/>
-<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&amp;family=Montserrat:wght@300;400;500;600&amp;display=swap" rel="stylesheet"/>
 <script>
     tailwind.config = {
       theme: {
@@ -78,7 +75,7 @@
 <span class="inline-block w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
 <span class="text-[11px] font-sans">Node: <span class="text-[#4A1521] font-semibold">Vault WB-092</span> • SSL 4096-bit</span>
 </div>
-<a class="inline-flex items-center space-x-1.5 text-xs tracking-wider uppercase text-stone-600 hover:text-[#4A1521] transition-colors py-1 px-3 border border-stone-300 rounded hover:border-[#4A1521]/40 bg-white/50 backdrop-blur-sm" href="#">
+<a class="inline-flex items-center space-x-1.5 text-xs tracking-wider uppercase text-stone-600 hover:text-[#4A1521] transition-colors py-1 px-3 border border-stone-300 rounded hover:border-[#4A1521]/40 bg-white/50 backdrop-blur-sm" href="../">
 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
 <path d="M10 19l-7-7m0 0l7-7m-7 7h18" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path>
 </svg>
@@ -108,7 +105,7 @@
 <!-- Logo Emblem Silhouette Preview from Brand Identity -->
 <div class="mb-3 relative group">
 <div class="w-16 h-16 rounded-full border border-[#C5A059]/40 bg-[#FAF6F0] p-1 flex items-center justify-center shadow-inner overflow-hidden">
-<img alt="KADHA Emblem" class="w-full h-full object-cover object-top scale-125 filter contrast-125 hover:scale-110 transition-transform duration-500" src="stitch/a-img-6.jpg"/>
+<img alt="KADHA Emblem" class="w-full h-full object-cover object-top scale-125 filter contrast-125 hover:scale-110 transition-transform duration-500" src="../assets/stitch/signin-emblem.jpg"/>
 </div>
 <div class="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-[2px] bg-[#C5A059]"></div>
 </div>
@@ -136,14 +133,14 @@
 </div>
 <!-- END: BrandHeader -->
 <!-- BEGIN: AuthenticationForm -->
-<form action="#" class="space-y-4" method="POST" onsubmit="event.preventDefault();">
+<form action="#" class="space-y-4" method="POST" id="signinForm">
 <!-- Curator ID / Email Field -->
 <div class="space-y-1.5 text-left">
 <label class="block text-[11px] uppercase tracking-wider font-semibold text-stone-700" for="curator-id">
             Curator Identity / Desk ID
           </label>
 <div class="relative">
-<input class="w-full text-sm py-2.5 px-3 bg-white/90 border border-[#D9CEBA] rounded text-[#2F0B13] placeholder-stone-400 focus:outline-none focus:ring-1 focus:ring-[#4A1521] focus:border-[#4A1521] transition shadow-sm" id="curator-id" name="curator-id" placeholder="e.g. curator@kadha.atelier" required="" type="text" value="master.weaver@kadha.atelier"/>
+<input class="w-full text-sm py-2.5 px-3 bg-white/90 border border-[#D9CEBA] rounded text-[#2F0B13] placeholder-stone-400 focus:outline-none focus:ring-1 focus:ring-[#4A1521] focus:border-[#4A1521] transition shadow-sm" id="curator-id" name="curator-id" placeholder="e.g. curator@kadha.atelier" type="text"/>
 <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-stone-400">
 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewbox="0 0 24 24">
 <path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path>
@@ -239,31 +236,31 @@
     }
   </script>
 <!-- END: PasswordToggleScript -->
+
 <script>
 // Connects this sign-in page to the store's admin login (/api/admin/login).
-// The backend checks the admin password only; the curator ID is shown for the design.
+// The backend checks the admin password; the curator identity is for display.
 (function () {
-  var form = document.querySelector("form");
+  var form = document.getElementById("signinForm");
   if (!form) return;
   var note = document.createElement("p");
   note.id = "kd-signin-error";
   note.setAttribute("role", "status");
-  note.style.cssText = "color:#8a1c2c;font-size:13px;margin:0 0 12px;min-height:1.2em;";
+  note.style.cssText = "color:#8a1c2c;font-size:12px;margin:0;min-height:1em;";
   form.prepend(note);
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-    var pw = document.getElementById("admin-password").value;
     note.textContent = "";
     fetch("/api/admin/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: pw })
+      body: JSON.stringify({ password: document.getElementById("admin-password").value })
     }).then(function (r) {
       return r.json().then(function (d) { return { ok: r.ok, d: d }; });
     }).then(function (res) {
       if (res.ok) {
         sessionStorage.setItem("kd-admin", res.d.token);
-        window.location.href = "index.html";
+        window.location.href = "operations.html";
       } else {
         note.textContent = res.d.error || "The key was not accepted.";
       }
