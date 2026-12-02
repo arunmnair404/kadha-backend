@@ -22,7 +22,7 @@ import java.util.Set;
  * Serves the site.
  * - The Angular storefront is served at the main address, with page-refresh support for its routes.
  * - The original HTML storefront is served under /classic/.
- * - The admin panel is served under /admin/.
+ * - The admin panel is part of the Angular app, served under /admin/.
  */
 @RestController
 public class SiteController {
@@ -43,11 +43,11 @@ public class SiteController {
     public ResponseEntity<byte[]> serve(HttpServletRequest request) throws IOException {
         String path = URLDecoder.decode(request.getRequestURI(), StandardCharsets.UTF_8);
 
-        // Admin panel and the original HTML storefront come from the site folder.
-        if (path.equals("/admin") || path.equals("/admin/")) return fromSite("/admin/index.html");
+        // The original HTML storefront comes from the site folder.
+        // Admin panel is part of the Angular app (/admin/...), so it comes from the web folder.
+        if (path.equals("/admin") || path.startsWith("/admin/")) return fromWeb("/index.html");
         if (path.equals("/classic") || path.equals("/classic/")) return fromSite("/index.html");
         if (path.startsWith("/classic/")) return fromSite(path.substring("/classic".length()));
-        if (path.startsWith("/admin/")) return fromSite(path);
 
         // Angular storefront.
         if (path.equals("/") || path.isEmpty()) return fromWeb("/index.html");
