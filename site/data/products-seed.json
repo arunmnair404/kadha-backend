@@ -1,0 +1,137 @@
+[
+  {
+    "name": "Aura of Dhaniakhali — Olive & Kora",
+    "price": 8900,
+    "description": "12 days hand-pressed on pit looms. Features distinctive khejur chori motif pallu.",
+    "image": "assets/stitch/img-20.jpg",
+    "id": "kd-001",
+    "category": "festive",
+    "stock": 4,
+    "fabric": "Dhaniakhali",
+    "video": "",
+    "photos": [
+      "assets/stitch/img-20.jpg"
+    ],
+    "reviews": []
+  },
+  {
+    "name": "Gulabi Jamdani in Sheer Kora Mul",
+    "price": 14800,
+    "description": "Extra-weft floral inlay. Featherweight 240g total drape weight.",
+    "image": "assets/stitch/img-25.jpg",
+    "id": "kd-002",
+    "category": "cotton",
+    "stock": 2,
+    "fabric": "Jamdani",
+    "video": "",
+    "photos": [
+      "assets/stitch/img-25.jpg"
+    ],
+    "reviews": []
+  },
+  {
+    "name": "Swarna Tussar with Muted Zari Selvedge",
+    "price": 18400,
+    "description": "Naturally harvested non-mulberry silk spun with antique zari accents.",
+    "image": "assets/stitch/img-10.jpg",
+    "id": "kd-003",
+    "category": "silk",
+    "stock": 6,
+    "fabric": "Tussar",
+    "video": "",
+    "photos": [
+      "assets/stitch/img-10.jpg"
+    ],
+    "reviews": []
+  },
+  {
+    "name": "Indigo Raag — Midnight & Lac Red",
+    "price": 7600,
+    "description": "Cold water vat dyed, soft washed three times for buttery suppleness.",
+    "image": "assets/stitch/img-9.jpg",
+    "id": "kd-004",
+    "category": "cotton",
+    "stock": 3,
+    "fabric": "Indigo",
+    "video": "",
+    "photos": [
+      "assets/stitch/img-9.jpg"
+    ],
+    "reviews": []
+  },
+  {
+    "name": "Sufi Kora — Raw Cotton Breath",
+    "price": 6200,
+    "description": "Unprocessed organic yarn retaining natural seed specks and earthy aroma.",
+    "image": "assets/stitch/img-17.jpg",
+    "id": "kd-005",
+    "category": "cotton",
+    "stock": 5,
+    "fabric": "Kora",
+    "video": "",
+    "photos": [
+      "assets/stitch/img-17.jpg"
+    ],
+    "reviews": []
+  },
+  {
+    "name": "Basant Haldi — Gilded Katan",
+    "price": 16900,
+    "description": "Lustrous silk warp intertwined with fine mul weft and meenakari borders.",
+    "image": "assets/stitch/img-32.jpg",
+    "id": "kd-006",
+    "category": "silk",
+    "stock": 1,
+    "fabric": "Katan",
+    "video": "",
+    "photos": [
+      "assets/stitch/img-32.jpg"
+    ],
+    "reviews": []
+  },
+  {
+    "name": "Mati Terracotta — Reversible Zari",
+    "price": 9400,
+    "description": "Traditional bugdi border pattern designed to drape effortlessly on either side.",
+    "image": "assets/stitch/img-26.jpg",
+    "id": "kd-007",
+    "category": "silk",
+    "stock": 8,
+    "fabric": "",
+    "video": "",
+    "photos": [
+      "assets/stitch/img-26.jpg"
+    ],
+    "reviews": []
+  },
+  {
+    "name": "Lal Paar Dhaniakhali Saree",
+    "price": 5800,
+    "description": "The ceremonial Bengali heirloom drape woven with dense cotton border threads.",
+    "image": "assets/stitch/img-6.jpg",
+    "id": "kd-008",
+    "category": "festive",
+    "stock": 0,
+    "fabric": "Dhaniakhali",
+    "video": "",
+    "photos": [
+      "assets/stitch/img-6.jpg"
+    ],
+    "reviews": []
+  },
+  {
+    "name": "Neem Jamdani — Pale Sage & Silver",
+    "price": 15200,
+    "description": "18 days on handloom. Spun from long staple combed Egyptian-Bengal cotton.",
+    "image": "assets/stitch/img-37.jpg",
+    "id": "kd-009",
+    "category": "cotton",
+    "stock": 4,
+    "fabric": "Jamdani",
+    "video": "",
+    "photos": [
+      "assets/stitch/img-37.jpg"
+    ],
+    "reviews": []
+  }
+]

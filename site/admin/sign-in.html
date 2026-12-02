@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>KADHA - Atelier Portal Sign In</title>
+<!-- Tailwind CSS v3 with Forms & Container Queries -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Google Fonts: Cormorant Garamond & Montserrat -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&amp;family=Montserrat:wght@300;400;500;600&amp;display=swap" rel="stylesheet"/>
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            maroon: {
+              DEFAULT: '#4A1521',
+              dark: '#3A101A',
+              deep: '#2F0B13',
+              light: '#5D1D2C',
+            },
+            parchment: {
+              DEFAULT: '#FDFBF7',
+              ivory: '#FAF6F0',
+              border: '#E8DEC8',
+              muted: '#ECE4D4',
+            },
+            gold: {
+              DEFAULT: '#C5A059',
+              light: '#DFBF7A',
+              dark: '#9E7D3B',
+              bronze: '#855E2B',
+            }
+          },
+          fontFamily: {
+            serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+            sans: ['Montserrat', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+<!-- BEGIN: Custom Stylesheets -->
+<style data-purpose="background-textures">
+    .textured-bg {
+      background-color: #FAF6F0;
+      background-image: radial-gradient(#d7cbba 0.75px, transparent 0.75px), radial-gradient(#d7cbba 0.75px, #FAF6F0 0.75px);
+      background-size: 30px 30px;
+      background-position: 0 0, 15px 15px;
+    }
+    
+    .gold-sheen {
+      background: linear-gradient(135deg, #DFBF7A 0%, #C5A059 50%, #9E7D3B 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+  </style>
+<style data-purpose="card-accents">
+    .atelier-card {
+      box-shadow: 0 20px 45px -15px rgba(74, 21, 33, 0.08), 0 0 0 1px rgba(197, 160, 89, 0.28);
+    }
+    .heritage-border-corner {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-color: #C5A059;
+      pointer-events: none;
+    }
+  </style>
+<!-- END: Custom Stylesheets -->
+</head>
+<body class="textured-bg min-h-screen text-[#2F0B13] font-sans antialiased flex flex-col justify-between selection:bg-[#4A1521] selection:text-[#FAF6F0]">
+<!-- BEGIN: TopBar -->
+<header class="w-full px-6 py-4 flex justify-between items-center z-10">
+<div class="flex items-center space-x-2 text-xs tracking-widest uppercase font-medium text-stone-600">
+<span class="inline-block w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+<span class="text-[11px] font-sans">Node: <span class="text-[#4A1521] font-semibold">Vault WB-092</span> • SSL 4096-bit</span>
+</div>
+<a class="inline-flex items-center space-x-1.5 text-xs tracking-wider uppercase text-stone-600 hover:text-[#4A1521] transition-colors py-1 px-3 border border-stone-300 rounded hover:border-[#4A1521]/40 bg-white/50 backdrop-blur-sm" href="#">
+<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<path d="M10 19l-7-7m0 0l7-7m-7 7h18" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path>
+</svg>
+<span>Public Boutique</span>
+</a>
+</header>
+<!-- END: TopBar -->
+<!-- BEGIN: MainContent -->
+<main class="flex-grow flex items-center justify-center px-4 py-8 relative">
+<!-- Subtle Ambient Heritage Flourish Background Graphic -->
+<div class="absolute inset-0 flex items-center justify-center opacity-[0.035] pointer-events-none overflow-hidden">
+<svg fill="currentColor" height="600" viewbox="0 0 100 100" width="600">
+<circle cx="50" cy="50" fill="none" r="48" stroke="currentColor" stroke-width="1"></circle>
+<path d="M50,2 A48,48 0 0,1 98,50 A48,48 0 0,1 50,98 A48,48 0 0,1 2,50 A48,48 0 0,1 50,2 Z" fill="none" stroke="currentColor" stroke-width="0.5"></path>
+<path d="M50 15 C50 35 65 50 85 50 C65 50 50 65 50 85 C50 65 35 50 15 50 C35 50 50 35 50 15 Z" fill="currentColor"></path>
+</svg>
+</div>
+<!-- Atelier Sign-in Card -->
+<section class="atelier-card relative w-full max-w-[460px] bg-[#FAF6F0] rounded-lg p-8 sm:p-10 border border-[#E8DEC8]/80 backdrop-blur-sm">
+<!-- Decorative Ornate Corner Borders -->
+<div class="heritage-border-corner top-2 left-2 border-t-2 border-l-2"></div>
+<div class="heritage-border-corner top-2 right-2 border-t-2 border-r-2"></div>
+<div class="heritage-border-corner bottom-2 left-2 border-b-2 border-l-2"></div>
+<div class="heritage-border-corner bottom-2 right-2 border-b-2 border-r-2"></div>
+<!-- BEGIN: BrandHeader -->
+<div class="text-center flex flex-col items-center mb-8">
+<!-- Logo Emblem Silhouette Preview from Brand Identity -->
+<div class="mb-3 relative group">
+<div class="w-16 h-16 rounded-full border border-[#C5A059]/40 bg-[#FAF6F0] p-1 flex items-center justify-center shadow-inner overflow-hidden">
+<img alt="KADHA Emblem" class="w-full h-full object-cover object-top scale-125 filter contrast-125 hover:scale-110 transition-transform duration-500" src="stitch/a-img-6.jpg"/>
+</div>
+<div class="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-[2px] bg-[#C5A059]"></div>
+</div>
+<!-- Brand Name & Tagline -->
+<h1 class="text-3xl font-serif tracking-[0.22em] text-[#4A1521] uppercase font-semibold mt-1">
+          KADHA
+        </h1>
+<p class="text-[10px] font-sans tracking-[0.35em] uppercase text-[#855E2B] font-medium mt-1">
+          The Vasthra Edit
+        </p>
+<!-- Lotus Ornamental Motif Divider -->
+<div class="w-full flex items-center justify-center my-3 text-[#C5A059]">
+<span class="h-[1px] w-12 bg-gradient-to-r from-transparent to-[#C5A059]"></span>
+<svg class="w-5 h-5 mx-2 text-[#C5A059]" fill="currentColor" viewbox="0 0 24 24">
+<path d="M12 3C11 7 8 10 3 11C8 12 11 15 12 19C13 15 16 12 21 11C16 10 13 7 12 3Z"></path>
+</svg>
+<span class="h-[1px] w-12 bg-gradient-to-l from-transparent to-[#C5A059]"></span>
+</div>
+<p class="font-serif italic text-stone-600 text-sm tracking-wide">
+          Atelier Curatorial Console
+        </p>
+<p class="text-stone-500 text-[11px] font-sans mt-0.5 tracking-normal max-w-[280px]">
+          Sign in to access loom registry, dispatch vaults &amp; artisan guild records.
+        </p>
+</div>
+<!-- END: BrandHeader -->
+<!-- BEGIN: AuthenticationForm -->
+<form action="#" class="space-y-4" method="POST" onsubmit="event.preventDefault();">
+<!-- Curator ID / Email Field -->
+<div class="space-y-1.5 text-left">
+<label class="block text-[11px] uppercase tracking-wider font-semibold text-stone-700" for="curator-id">
+            Curator Identity / Desk ID
+          </label>
+<div class="relative">
+<input class="w-full text-sm py-2.5 px-3 bg-white/90 border border-[#D9CEBA] rounded text-[#2F0B13] placeholder-stone-400 focus:outline-none focus:ring-1 focus:ring-[#4A1521] focus:border-[#4A1521] transition shadow-sm" id="curator-id" name="curator-id" placeholder="e.g. curator@kadha.atelier" required="" type="text" value="master.weaver@kadha.atelier"/>
+<div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-stone-400">
+<svg class="h-4 w-4" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path>
+</svg>
+</div>
+</div>
+</div>
+<!-- Security Key / Password Field (Echoing reference screenshot 'Admin password') -->
+<div class="space-y-1.5 text-left">
+<div class="flex justify-between items-center">
+<label class="block text-[11px] uppercase tracking-wider font-semibold text-stone-700" for="admin-password">
+              Admin Password
+            </label>
+<a class="text-[11px] text-[#855E2B] hover:text-[#4A1521] transition underline decoration-dotted" href="#">
+              Forgot Key?
+            </a>
+</div>
+<div class="relative">
+<input class="w-full text-sm py-2.5 px-3 bg-white/90 border border-[#D9CEBA] rounded text-[#2F0B13] placeholder-stone-400 focus:outline-none focus:ring-1 focus:ring-[#4A1521] focus:border-[#4A1521] transition shadow-sm font-mono tracking-wider" id="admin-password" name="password" placeholder="Enter cryptographic secret" required="" type="password"/>
+<button aria-label="Toggle password visibility" class="absolute inset-y-0 right-0 pr-3 flex items-center text-stone-400 hover:text-stone-700 focus:outline-none" id="togglePassword" type="button">
+<svg class="h-4 w-4" fill="none" id="eyeIcon" stroke="currentColor" viewbox="0 0 24 24">
+<path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path>
+<path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path>
+</svg>
+</button>
+</div>
+</div>
+<!-- Workstation Context Checkbox -->
+<div class="flex items-center justify-between pt-1">
+<label class="flex items-center text-[12px] text-stone-600 cursor-pointer">
+<input checked="" class="rounded border-[#C5A059]/60 text-[#4A1521] focus:ring-[#4A1521]/40 h-3.5 w-3.5 bg-white" type="checkbox"/>
+<span class="ml-2 select-none">Preserve workstation session</span>
+</label>
+</div>
+<!-- Submit Button (Crimson Maroon Velvet matching reference and specs) -->
+<div class="pt-2">
+<button class="w-full py-3 px-4 bg-[#4A1521] hover:bg-[#3A101A] text-[#FDFBF7] font-medium text-xs tracking-[0.2em] uppercase rounded border border-[#C5A059]/40 shadow-md hover:shadow-lg transition-all duration-200 flex items-center justify-center space-x-2 group focus:ring-2 focus:ring-offset-2 focus:ring-[#4A1521]" type="submit">
+<span>Sign In</span>
+<svg class="w-4 h-4 text-[#DFBF7A] transform group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<path d="M14 5l7 7m0 0l-7 7m7-7H3" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</button>
+</div>
+</form>
+<!-- END: AuthenticationForm -->
+<!-- Secondary Heritage Footer inside Card -->
+<div class="mt-8 pt-4 border-t border-[#E8DEC8] flex items-center justify-between text-[11px] text-stone-500 font-sans">
+<span class="flex items-center">
+<svg class="w-3.5 h-3.5 text-[#C5A059] mr-1" fill="currentColor" viewbox="0 0 20 20">
+<path clip-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" fill-rule="evenodd"></path>
+</svg>
+          GI Loom Verified
+        </span>
+<a class="text-[#855E2B] hover:underline" href="#">Guild Support Desk</a>
+</div>
+</section>
+</main>
+<!-- END: MainContent -->
+<!-- BEGIN: SiteFooter -->
+<footer class="w-full py-5 text-center text-stone-500 text-xs tracking-wider">
+<div class="max-w-xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-4">
+<span>© 2026 KADHA: The Vasthra Edit</span>
+<span class="hidden sm:inline text-stone-400">•</span>
+<span>Handcrafted Heritage Textiles</span>
+<span class="hidden sm:inline text-stone-400">•</span>
+<span class="text-[#855E2B]">Artisan Fair Craft Certified</span>
+</div>
+</footer>
+<!-- END: SiteFooter -->
+<!-- BEGIN: PasswordToggleScript -->
+<script data-purpose="toggle-password-visibility">
+    const toggleBtn = document.getElementById('togglePassword');
+    const passwordInput = document.getElementById('admin-password');
+    const eyeIcon = document.getElementById('eyeIcon');
+
+    if (toggleBtn && passwordInput) {
+      toggleBtn.addEventListener('click', function () {
+        const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+        passwordInput.setAttribute('type', type);
+        
+        // Toggle icon path state
+        if (type === 'text') {
+          eyeIcon.innerHTML = `
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+          `;
+        } else {
+          eyeIcon.innerHTML = `
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+          `;
+        }
+      });
+    }
+  </script>
+<!-- END: PasswordToggleScript -->
+<script>
+// Connects this sign-in page to the store's admin login (/api/admin/login).
+// The backend checks the admin password only; the curator ID is shown for the design.
+(function () {
+  var form = document.querySelector("form");
+  if (!form) return;
+  var note = document.createElement("p");
+  note.id = "kd-signin-error";
+  note.setAttribute("role", "status");
+  note.style.cssText = "color:#8a1c2c;font-size:13px;margin:0 0 12px;min-height:1.2em;";
+  form.prepend(note);
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var pw = document.getElementById("admin-password").value;
+    note.textContent = "";
+    fetch("/api/admin/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: pw })
+    }).then(function (r) {
+      return r.json().then(function (d) { return { ok: r.ok, d: d }; });
+    }).then(function (res) {
+      if (res.ok) {
+        sessionStorage.setItem("kd-admin", res.d.token);
+        window.location.href = "index.html";
+      } else {
+        note.textContent = res.d.error || "The key was not accepted.";
+      }
+    }).catch(function () {
+      note.textContent = "Cannot reach the KADHA server. Start the backend and try again.";
+    });
+  });
+})();
+</script>
+</body></html>

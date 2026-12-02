@@ -1,0 +1,577 @@
+package com.kadha.store.service;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kadha.store.domain.*;
+import com.kadha.store.repo.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.util.*;
+import java.util.stream.Collectors;
+
+/** All store logic: products and stock, orders, accounts, reviews, settings and pages. */
+@Service
+public class StoreService {
+
+    private static final String[] STATUSES = {"awaiting_payment", "processing", "dispatched", "delivered", "cancelled"};
+    private static final Map<String, String> STATUS_LABEL = Map.of(
+            "awaiting_payment", "Order placed, payment on hold",
+            "processing", "Being prepared by our artisans",
+            "dispatched", "Dispatched",
+            "delivered", "Delivered",
+            "cancelled", "Cancelled");
+
+    private final ProductRepository products;
+    private final ReviewRepository reviews;
+    private final UserRepository users;
+    private final TokenRepository tokens;
+    private final OrderRepository orders;
+    private final SettingRepository settings;
+    private final ObjectMapper json;
+    private final String adminPassword;
+    private final EmailService mailer;
+    private final SecureRandom random = new SecureRandom();
+    private volatile String adminToken;
+
+    public StoreService(ProductRepository products, ReviewRepository reviews, UserRepository users,
+                        TokenRepository tokens, OrderRepository orders, SettingRepository settings,
+                        ObjectMapper json, @Value("${kadha.admin-password}") String adminPassword,
+                        EmailService mailer) {
+        this.mailer = mailer;
+        this.products = products;
+        this.reviews = reviews;
+        this.users = users;
+        this.tokens = tokens;
+        this.orders = orders;
+        this.settings = settings;
+        this.json = json;
+        this.adminPassword = adminPassword;
+    }
+
+    // ---------- helpers ----------
+
+    String randomHex(int bytes) {
+        byte[] b = new byte[bytes];
+        random.nextBytes(b);
+        return HexFormat.of().formatHex(b);
+    }
+
+    static String clip(Object value, int max) {
+        String s = value == null ? "" : String.valueOf(value).trim();
+        return s.length() > max ? s.substring(0, max) : s;
+    }
+
+    static int intOf(Object value, int fallback) {
+        if (value == null) return fallback;
+        if (value instanceof Number n) return n.intValue();
+        try { return Integer.parseInt(String.valueOf(value).trim()); } catch (NumberFormatException e) { return fallback; }
+    }
+
+    static boolean boolOf(Object value) {
+        return value != null && (Boolean.TRUE.equals(value) || "true".equalsIgnoreCase(String.valueOf(value)));
+    }
+
+    static String str(Map<String, Object> m, String key) {
+        return m == null || m.get(key) == null ? "" : String.valueOf(m.get(key));
+    }
+
+    private static String hashPassword(String password, String saltHex) {
+        try {
+            byte[] salt = HexFormat.of().parseHex(saltHex);
+            PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, 120_000, 256);
+            SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+            return HexFormat.of().formatHex(factory.generateSecret(spec).getEncoded());
+        } catch (Exception e) {
+            throw new IllegalStateException("Password hashing failed", e);
+        }
+    }
+
+    private static boolean sameText(String a, String b) {
+        return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
+    }
+
+    // ---------- settings and pages ----------
+
+    public SiteSettings getSettings() {
+        return settings.findById("settings")
+                .map(s -> read(s.getSettingValue(), SiteSettings.class))
+                .orElseGet(SiteSettings::defaults);
+    }
+
+    @Transactional
+    public SiteSettings saveSettings(SiteSettings value) {
+        put("settings", write(value));
+        return value;
+    }
+
+    public Page getPage(String slug) {
+        return settings.findById("page:" + slug).map(s -> read(s.getSettingValue(), Page.class)).orElse(null);
+    }
+
+    @Transactional
+    public Page savePage(String slug, Page page) {
+        put("page:" + slug, write(page));
+        return page;
+    }
+
+    public Map<String, Page> allPages() {
+        Map<String, Page> out = new LinkedHashMap<>();
+        for (String slug : List.of("care", "returns", "shipping", "faq")) {
+            out.put(slug, getPage(slug));
+        }
+        return out;
+    }
+
+    private void put(String key, String value) {
+        settings.save(new SiteSetting(key, value));
+    }
+
+    private String write(Object value) {
+        try { return json.writeValueAsString(value); } catch (Exception e) { throw new IllegalStateException(e); }
+    }
+
+    private <T> T read(String value, Class<T> type) {
+        try { return json.readValue(value, type); } catch (Exception e) { throw new IllegalStateException(e); }
+    }
+
+    // ---------- products ----------
+
+    public List<Map<String, Object>> listProducts() {
+        return products.findAll().stream().sorted(Comparator.comparing(Product::getId)).map(this::productView).toList();
+    }
+
+    public Map<String, Object> productDetail(String id) {
+        Product p = products.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Not found"));
+        Map<String, Object> out = new LinkedHashMap<>(productView(p));
+        out.put("reviews", p.getReviews().stream().filter(Review::isApproved).map(this::reviewView).toList());
+        List<Map<String, Object>> also = products.findAll().stream()
+                .filter(x -> !x.getId().equals(p.getId()) && p.getFabric() != null && p.getFabric().equals(x.getFabric()))
+                .limit(4).map(this::productView).toList();
+        out.put("alsoLike", also);
+        return out;
+    }
+
+    Map<String, Object> productView(Product p) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", p.getId());
+        m.put("name", p.getName());
+        m.put("category", p.getCategory());
+        m.put("price", p.getPrice());
+        m.put("stock", p.getStock());
+        m.put("fabric", p.getFabric());
+        m.put("description", p.getDescription());
+        m.put("image", p.getImage());
+        m.put("photos", new ArrayList<>(p.getPhotos()));
+        m.put("video", p.getVideo());
+        return m;
+    }
+
+    Map<String, Object> reviewView(Review r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", r.getId());
+        m.put("name", r.getName());
+        m.put("rating", r.getRating());
+        m.put("text", r.getText());
+        m.put("photo", r.getPhoto());
+        m.put("approved", r.isApproved());
+        m.put("createdAt", r.getCreatedAt().toString());
+        return m;
+    }
+
+    @Transactional
+    public Map<String, Object> submitReview(String productId, Map<String, Object> body) {
+        Product p = products.findById(productId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Not found"));
+        int rating = Math.min(5, Math.max(1, intOf(body.get("rating"), 0)));
+        String name = clip(body.get("name"), 80);
+        String text = clip(body.get("text"), 1000);
+        if (name.isEmpty() || text.isEmpty() || rating == 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Name, rating and review are required.");
+        }
+        Review r = new Review();
+        r.setId(randomHex(8));
+        r.setProduct(p);
+        r.setName(name);
+        r.setRating(rating);
+        r.setText(text);
+        r.setPhoto(clip(body.get("photo"), 300));
+        r.setApproved(false);
+        reviews.save(r);
+        return Map.of("ok", true, "message", "Thank you. Your review will appear once it has been checked.");
+    }
+
+    // ---------- accounts ----------
+
+    @Transactional
+    public Map<String, Object> register(Map<String, Object> body) {
+        String email = str(body, "email").trim().toLowerCase(Locale.ROOT);
+        String name = clip(body.get("name"), 80);
+        String password = str(body, "password");
+        if (name.isEmpty() || !email.contains("@") || password.length() < 8) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Enter your name, a valid email and a password of at least 8 characters.");
+        }
+        if (users.findByEmail(email).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "An account with this email already exists.");
+        }
+        AppUser u = new AppUser();
+        u.setId(randomHex(6));
+        u.setName(name);
+        u.setEmail(email);
+        u.setSalt(randomHex(16));
+        u.setHash(hashPassword(password, u.getSalt()));
+        users.save(u);
+        mailer.welcome(u);
+        return Map.of("token", newToken(u), "user", publicUser(u));
+    }
+
+    /** Saves a signed-in customer's bag so we can remind them if they leave it behind. */
+    @Transactional
+    public void saveBag(AppUser u, List<Map<String, Object>> items) {
+        if (items.isEmpty()) mailer.clearCart(u.getId());
+        else mailer.saveCart(u, items);
+    }
+
+    public Map<String, Object> login(Map<String, Object> body) {
+        String email = str(body, "email").trim().toLowerCase(Locale.ROOT);
+        AppUser u = users.findByEmail(email).orElse(null);
+        if (u == null || !sameText(hashPassword(str(body, "password"), u.getSalt()), u.getHash())) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Email or password is not right.");
+        }
+        return Map.of("token", newToken(u), "user", publicUser(u));
+    }
+
+    private String newToken(AppUser u) {
+        String t = randomHex(24);
+        tokens.save(new AuthToken(t, u.getId()));
+        return t;
+    }
+
+    @Transactional
+    public void logout(String token) {
+        if (token != null && !token.isEmpty()) tokens.deleteById(token);
+    }
+
+    public AppUser userForToken(String token) {
+        if (token == null || token.isEmpty()) return null;
+        return tokens.findById(token).flatMap(t -> users.findById(t.getUserId())).orElse(null);
+    }
+
+    public Map<String, Object> publicUser(AppUser u) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", u.getId());
+        m.put("name", u.getName());
+        m.put("email", u.getEmail());
+        m.put("addresses", addresses(u));
+        return m;
+    }
+
+    private List<Map<String, Object>> addresses(AppUser u) {
+        try {
+            return json.readValue(u.getAddressesJson(), new TypeReference<List<Map<String, Object>>>() {});
+        } catch (Exception e) {
+            return new ArrayList<>();
+        }
+    }
+
+    @Transactional
+    public Map<String, Object> saveAddresses(AppUser u, List<Map<String, Object>> list) {
+        List<Map<String, Object>> cleaned = new ArrayList<>();
+        for (Map<String, Object> a : list.stream().limit(5).toList()) {
+            cleaned.add(Map.of(
+                    "name", clip(a.get("name"), 80),
+                    "phone", clip(a.get("phone"), 20),
+                    "line", clip(a.get("line"), 300),
+                    "pin", clip(a.get("pin"), 6)));
+        }
+        u.setAddressesJson(write(cleaned));
+        users.save(u);
+        return publicUser(u);
+    }
+
+    public List<Map<String, Object>> ordersFor(String userId) {
+        return orders.findByUserIdOrderByCreatedAtDesc(userId).stream().map(this::orderView).toList();
+    }
+
+    // ---------- delivery and coupons ----------
+
+    public Map<String, Object> delivery(String pin) {
+        if (!pin.matches("\\d{6}")) throw new ApiException(HttpStatus.BAD_REQUEST, "Enter a 6-digit PIN code.");
+        SiteSettings s = getSettings();
+        SiteSettings.DeliveryZone zone = s.delivery().stream()
+                .filter(z -> z.prefix() != null && !z.prefix().isEmpty() && pin.startsWith(z.prefix()))
+                .max(Comparator.comparingInt(z -> z.prefix().length()))
+                .orElseGet(() -> s.delivery().stream()
+                        .filter(z -> z.prefix() == null || z.prefix().isEmpty())
+                        .findFirst()
+                        .orElse(new SiteSettings.DeliveryZone("", "", "To be confirmed", 0)));
+        return Map.of("pin", pin, "days", zone.days(), "fee", zone.fee(), "label", zone.label());
+    }
+
+    public Map<String, Object> checkCoupon(String code) {
+        SiteSettings.Coupon c = getSettings().coupons().get(code.trim().toUpperCase(Locale.ROOT));
+        if (c == null || !c.active()) return Map.of("valid", false);
+        return Map.of("valid", true, "code", code.trim().toUpperCase(Locale.ROOT), "percent", c.percent());
+    }
+
+    // ---------- orders ----------
+
+    @Transactional
+    public synchronized Map<String, Object> placeOrder(Map<String, Object> body, AppUser user) {
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> items = body.get("items") instanceof List<?> l ? (List<Map<String, Object>>) l : List.of();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> c = body.get("customer") instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
+        if (items.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "Your bag is empty.");
+        String pin = str(c, "pin");
+        if (clip(c.get("name"), 80).isEmpty() || !str(c, "email").contains("@")
+                || clip(c.get("line"), 300).isEmpty() || !pin.matches("\\d{6}")) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Enter your name, email, delivery address and 6-digit PIN.");
+        }
+
+        // Check stock using prices from the server, then reserve it.
+        List<Product> found = new ArrayList<>();
+        List<Integer> quantities = new ArrayList<>();
+        for (Map<String, Object> it : items) {
+            Product p = products.findById(str(it, "id")).orElseThrow(() ->
+                    new ApiException(HttpStatus.BAD_REQUEST, "One of the pieces is no longer available."));
+            int qty = Math.max(1, Math.min(20, intOf(it.get("qty"), 1)));
+            if (p.getStock() < qty) {
+                throw new ApiException(HttpStatus.CONFLICT, p.getName() + " has only " + p.getStock() + " left.");
+            }
+            found.add(p);
+            quantities.add(qty);
+        }
+
+        int subtotal = 0;
+        for (int i = 0; i < found.size(); i++) subtotal += found.get(i).getPrice() * quantities.get(i);
+
+        SiteSettings s = getSettings();
+        int discount = 0;
+        String coupon = null;
+        String code = str(body, "coupon").trim().toUpperCase(Locale.ROOT);
+        SiteSettings.Coupon c2 = s.coupons().get(code);
+        if (!code.isEmpty() && c2 != null && c2.active()) {
+            coupon = code;
+            discount = Math.round(subtotal * c2.percent() / 100f);
+        }
+        int wrap = boolOf(body.get("giftWrap")) ? s.giftWrapPrice() : 0;
+        int fee = intOf(delivery(pin).get("fee"), 0);
+        int total = subtotal - discount + wrap + fee;
+
+        StoreOrder order = new StoreOrder();
+        order.setNumber(nextOrderNumber());
+        order.setUserId(user == null ? null : user.getId());
+        order.setStatus("awaiting_payment");
+        order.setSubtotal(subtotal);
+        order.setDiscount(discount);
+        order.setCouponCode(coupon);
+        order.setGiftWrap(wrap);
+        order.setDelivery(fee);
+        order.setTotal(total);
+        order.setCustomerName(clip(c.get("name"), 80));
+        order.setCustomerEmail(str(c, "email").trim().toLowerCase(Locale.ROOT));
+        order.setCustomerPhone(clip(c.get("phone"), 20));
+        order.setCustomerLine(clip(c.get("line"), 300));
+        order.setCustomerPin(pin);
+        for (int i = 0; i < found.size(); i++) {
+            Product p = found.get(i);
+            p.setStock(p.getStock() - quantities.get(i));
+            products.save(p);
+            order.getLines().add(new OrderLine(order, p.getId(), p.getName(), p.getPrice(), quantities.get(i)));
+        }
+        order.getTimeline().add(new OrderEvent(order, "awaiting_payment"));
+        orders.save(order);
+        mailer.orderConfirmation(order);
+        if (user != null) mailer.clearCart(user.getId());
+        return Map.of("ok", true, "order", orderView(order),
+                "message", "Order received. Payment is on hold, and our team will contact you to complete it.");
+    }
+
+    private String nextOrderNumber() {
+        int n = 100001 + (int) orders.count();
+        while (orders.findByNumber("KD-" + n).isPresent()) n++;
+        return "KD-" + n;
+    }
+
+    public Map<String, Object> track(String number, String email) {
+        StoreOrder o = orders.findByNumber(number.trim().toUpperCase(Locale.ROOT))
+                .filter(x -> x.getCustomerEmail().equalsIgnoreCase(email.trim()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "We could not find an order with that number and email."));
+        return orderView(o);
+    }
+
+    Map<String, Object> orderView(StoreOrder o) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("number", o.getNumber());
+        m.put("status", o.getStatus());
+        m.put("statusLabel", STATUS_LABEL.getOrDefault(o.getStatus(), o.getStatus()));
+        m.put("lines", o.getLines().stream().map(l -> Map.of(
+                "id", l.getProductId(), "name", l.getName(), "price", l.getPrice(), "qty", l.getQty())).toList());
+        m.put("subtotal", o.getSubtotal());
+        m.put("discount", o.getDiscount());
+        m.put("couponCode", o.getCouponCode() == null ? "" : o.getCouponCode());
+        m.put("giftWrap", o.getGiftWrap());
+        m.put("delivery", o.getDelivery());
+        m.put("total", o.getTotal());
+        m.put("customer", Map.of(
+                "name", o.getCustomerName(), "email", o.getCustomerEmail(), "phone", o.getCustomerPhone(),
+                "line", o.getCustomerLine(), "pin", o.getCustomerPin()));
+        m.put("timeline", o.getTimeline().stream().map(e -> Map.of(
+                "status", e.getStatus(), "at", e.getAt().toString())).toList());
+        m.put("createdAt", o.getCreatedAt().toString());
+        return m;
+    }
+
+    // ---------- admin ----------
+
+    public String adminLogin(String password) {
+        if (!sameText(password, adminPassword)) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Wrong password.");
+        }
+        adminToken = randomHex(24);
+        return adminToken;
+    }
+
+    public boolean isAdmin(String token) {
+        return adminToken != null && token != null && sameText(token, adminToken);
+    }
+
+    public Map<String, Object> adminState() {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("products", listProducts().stream().map(p -> {
+            Map<String, Object> m = new LinkedHashMap<>(p);
+            return m;
+        }).toList());
+        out.put("orders", orders.findAllByOrderByCreatedAtDesc().stream().map(this::orderView).toList());
+        out.put("users", users.findAll().stream().map(this::publicUser).toList());
+        out.put("settings", getSettings());
+        out.put("pages", allPages());
+        List<Map<String, Object>> rs = new ArrayList<>();
+        for (Product p : products.findAll()) {
+            for (Review r : p.getReviews()) {
+                Map<String, Object> m = new LinkedHashMap<>(reviewView(r));
+                m.put("productId", p.getId());
+                m.put("productName", p.getName());
+                rs.add(m);
+            }
+        }
+        out.put("reviews", rs);
+        return out;
+    }
+
+    @Transactional
+    public Map<String, Object> saveProduct(String id, Map<String, Object> body) {
+        String name = clip(body.get("name"), 160);
+        if (name.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "Name is required.");
+        Product p = "new".equals(id) ? new Product() : products.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Not found"));
+        if ("new".equals(id)) p.setId("kd-" + randomHex(3));
+        p.setName(name);
+        p.setCategory(clip(body.get("category"), 20).isEmpty() ? "silk" : clip(body.get("category"), 20));
+        p.setPrice(Math.max(0, intOf(body.get("price"), 0)));
+        p.setStock(Math.max(0, intOf(body.get("stock"), 0)));
+        p.setFabric(clip(body.get("fabric"), 80));
+        p.setDescription(clip(body.get("description"), 2000));
+        p.setImage(clip(body.get("image"), 500));
+        p.setVideo(clip(body.get("video"), 500));
+        List<String> photos = new ArrayList<>();
+        if (body.get("photos") instanceof List<?> l) {
+            for (Object x : l.stream().limit(12).toList()) photos.add(clip(x, 500));
+        }
+        p.setPhotos(photos);
+        products.save(p);
+        return productView(p);
+    }
+
+    @Transactional
+    public void deleteProduct(String id) {
+        products.deleteById(id);
+    }
+
+    @Transactional
+    public Map<String, Object> setOrderStatus(String number, String status) {
+        StoreOrder o = orders.findByNumber(number).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Not found"));
+        if (!Arrays.asList(STATUSES).contains(status)) throw new ApiException(HttpStatus.BAD_REQUEST, "Unknown status.");
+        if (!status.equals(o.getStatus())) {
+            o.setStatus(status);
+            o.getTimeline().add(new OrderEvent(o, status));
+            orders.save(o);
+            mailer.statusUpdate(o, STATUS_LABEL.getOrDefault(status, status));
+        }
+        return orderView(o);
+    }
+
+    @Transactional
+    public void setReviewApproved(String id, boolean approved) {
+        Review r = reviews.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Not found"));
+        r.setApproved(approved);
+        reviews.save(r);
+    }
+
+    @Transactional
+    public void deleteReview(String id) {
+        reviews.deleteById(id);
+    }
+
+    // Used by the seeder on first run.
+    @Transactional
+    public void seedProducts(List<Map<String, Object>> rows) {
+        for (Map<String, Object> row : rows) {
+            Product p = new Product();
+            p.setId(str(row, "id"));
+            p.setName(clip(row.get("name"), 160));
+            p.setCategory(clip(row.get("category"), 20));
+            p.setPrice(intOf(row.get("price"), 0));
+            p.setStock(intOf(row.get("stock"), 0));
+            p.setFabric(clip(row.get("fabric"), 80));
+            p.setDescription(clip(row.get("description"), 2000));
+            p.setImage(clip(row.get("image"), 500));
+            p.setVideo(clip(row.get("video"), 500));
+            List<String> photos = new ArrayList<>();
+            if (row.get("photos") instanceof List<?> l) for (Object x : l) photos.add(clip(x, 500));
+            p.setPhotos(photos);
+            products.save(p);
+        }
+    }
+
+    public boolean hasProducts() {
+        return products.count() > 0;
+    }
+
+    public boolean hasSettings() {
+        return settings.existsById("settings");
+    }
+
+    public void saveDefaults() {
+        put("settings", write(SiteSettings.defaults()));
+        for (String slug : List.of("care", "returns", "shipping", "faq")) {
+            if (!settings.existsById("page:" + slug)) {
+                put("page:" + slug, write(new Page(
+                        Map.of("care", "Care guide", "returns", "Returns", "shipping", "Shipping", "faq", "Frequently asked questions").get(slug),
+                        "DRAFT: this text is a placeholder. Replace it with your own wording in the admin panel.")));
+            }
+        }
+    }
+
+    public List<Map<String, Object>> readSeed(String path) {
+        try {
+            return json.readValue(new java.io.File(path), new TypeReference<List<Map<String, Object>>>() {});
+        } catch (Exception e) {
+            return List.of();
+        }
+    }
+
+    public Instant now() { return Instant.now(); }
+
+    public static Set<String> statusNames() {
+        return Arrays.stream(STATUSES).collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+}

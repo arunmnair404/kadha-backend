@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>KADHA admin</title>
+  <style>
+    :root { --maroon:#541424; --gold:#C5A059; --cream:#FAF6F0; --card:#FFFDF9; --ink:#231E1F; --line:#e3d9c8; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif; background:var(--cream); color:var(--ink); font-size:14px; }
+    header { background:var(--maroon); color:#FFFDF9; padding:.9rem 1.4rem; display:flex; justify-content:space-between; align-items:center; }
+    header h1 { font-family: Georgia, serif; font-weight:400; font-size:1.25rem; margin:0; letter-spacing:.05em; }
+    nav { display:flex; gap:.25rem; padding:.6rem 1.4rem; background:var(--card); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+    nav button { background:none; border:1px solid transparent; padding:.45rem .9rem; cursor:pointer; border-radius:4px; color:var(--ink); }
+    nav button.on { border-color:var(--gold); color:var(--maroon); font-weight:600; }
+    main { padding:1.4rem; max-width:1100px; margin:0 auto; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:1.1rem; margin-bottom:1rem; }
+    table { width:100%; border-collapse:collapse; background:var(--card); }
+    th, td { text-align:left; padding:.55rem .6rem; border-bottom:1px solid var(--line); vertical-align:top; }
+    th { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:#6b5b5f; }
+    input, select, textarea { font:inherit; padding:.5rem .6rem; border:1px solid #cbbfae; border-radius:4px; background:#fff; width:100%; }
+    textarea { min-height:90px; }
+    label { display:block; font-size:12px; color:#6b5b5f; margin:.6rem 0 .25rem; }
+    .row { display:grid; grid-template-columns:1fr 1fr; gap:.9rem; }
+    .row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:.9rem; }
+    button.primary { background:var(--maroon); color:#FFFDF9; border:0; padding:.6rem 1.1rem; border-radius:4px; cursor:pointer; font-weight:600; }
+    button.ghost { background:none; border:1px solid var(--gold); color:var(--maroon); padding:.5rem .9rem; border-radius:4px; cursor:pointer; }
+    button.danger { background:none; border:1px solid #b33; color:#b33; padding:.4rem .7rem; border-radius:4px; cursor:pointer; }
+    .muted { color:#6b5b5f; }
+    .pill { display:inline-block; padding:.15rem .5rem; border-radius:999px; background:#f1e7d4; font-size:12px; }
+    .msg { margin:.6rem 0; color:var(--maroon); font-weight:600; min-height:1.2em; }
+    .login { max-width:340px; margin:6rem auto; }
+    .hidden { display:none !important; }
+    .actions { display:flex; gap:.5rem; margin-top:.8rem; flex-wrap:wrap; }
+    @media (max-width:720px) { .row, .row3 { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+
+<div id="login" class="login card">
+  <h2 style="font-family:Georgia,serif;font-weight:400;color:var(--maroon);margin-top:0">KADHA admin</h2>
+  <label for="pw">Admin password</label>
+  <input id="pw" type="password" autocomplete="current-password" />
+  <div class="actions"><button class="primary" id="loginBtn">Sign in</button></div>
+  <p class="msg" id="loginMsg"></p>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>KADHA admin</h1>
+    <button class="ghost" id="logout" style="color:#FFFDF9;border-color:#FFFDF9">Sign out</button>
+  </header>
+  <nav>
+    <button data-tab="orders" class="on">Orders</button>
+    <button data-tab="products">Products</button>
+    <button data-tab="reviews">Reviews</button>
+    <button data-tab="customers">Customers</button>
+    <button data-tab="emails">Emails</button>
+    <button data-tab="settings">Sale, coupons, delivery</button>
+    <button data-tab="pages">Care, returns, FAQ, shipping</button>
+  </nav>
+  <main>
+    <p class="msg" id="status"></p>
+
+    <section id="tab-orders"></section>
+
+    <section id="tab-products" class="hidden">
+      <div class="card" id="productForm"></div>
+      <div id="productList"></div>
+    </section>
+
+    <section id="tab-reviews" class="hidden"></section>
+    <section id="tab-customers" class="hidden"></section>
+    <section id="tab-emails" class="hidden"></section>
+
+    <section id="tab-settings" class="hidden">
+      <div class="card">
+        <h3>Festive sale countdown</h3>
+        <div class="row">
+          <div><label>Banner text</label><input id="saleTitle" placeholder="e.g. Festive edit ends soon" /></div>
+          <div><label>Ends at (date and time)</label><input id="saleEnds" type="datetime-local" /></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Gift wrap</h3>
+        <label>Gift wrap price (₹)</label>
+        <input id="giftWrap" type="number" min="0" />
+      </div>
+      <div class="card">
+        <h3>Coupon codes</h3>
+        <p class="muted">One per line, in the form CODE,percent,active (true or false). Example: KADHA10,10,true</p>
+        <textarea id="coupons"></textarea>
+      </div>
+      <div class="card">
+        <h3>Delivery rates by PIN prefix</h3>
+        <p class="muted">One per line: prefix,label,days,fee. Leave the prefix empty for the default rate. The default rates are placeholders until you enter your courier's rates.</p>
+        <textarea id="delivery"></textarea>
+      </div>
+      <div class="actions"><button class="primary" id="saveSettings">Save settings</button></div>
+    </section>
+
+    <section id="tab-pages" class="hidden">
+      <div class="card">
+        <label>Page</label>
+        <select id="pageSlug">
+          <option value="care">Care guide</option>
+          <option value="returns">Returns</option>
+          <option value="shipping">Shipping</option>
+          <option value="faq">FAQ</option>
+        </select>
+        <label>Title</label>
+        <input id="pageTitle" />
+        <label>Text (blank lines start new paragraphs)</label>
+        <textarea id="pageBody" style="min-height:260px"></textarea>
+        <div class="actions"><button class="primary" id="savePage">Save page</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var token = sessionStorage.getItem("kd-admin") || "";
+  var state = null;
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; }); };
+  var money = function (n) { return "₹" + Math.round(n || 0).toLocaleString("en-IN"); };
+  var STATUS = { awaiting_payment: "Payment on hold", processing: "Being prepared", dispatched: "Dispatched", delivered: "Delivered", cancelled: "Cancelled" };
+
+  function api(method, url, body) {
+    return fetch(url, {
+      method: method,
+      headers: Object.assign({ "Content-Type": "application/json" }, token ? { Authorization: "Bearer " + token } : {}),
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      return r.json().then(function (data) {
+        if (r.status === 401) { showLogin("Please sign in again."); throw new Error("auth"); }
+        if (!r.ok) throw new Error(data.error || "Something went wrong.");
+        return data;
+      });
+    });
+  }
+  function flash(msg, bad) {
+    var s = $("status");
+    s.textContent = msg;
+    s.style.color = bad ? "#b33" : "";
+    setTimeout(function () { s.textContent = ""; }, 3500);
+  }
+
+  function showLogin(msg) {
+    $("login").classList.remove("hidden");
+    $("app").classList.add("hidden");
+    $("loginMsg").textContent = msg || "";
+  }
+  function showApp() {
+    $("login").classList.add("hidden");
+    $("app").classList.remove("hidden");
+    load();
+  }
+
+  $("loginBtn").addEventListener("click", function () {
+    fetch("/api/admin/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: $("pw").value }) })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        if (!res.ok) { $("loginMsg").textContent = res.d.error || "Wrong password."; return; }
+        token = res.d.token;
+        sessionStorage.setItem("kd-admin", token);
+        $("pw").value = "";
+        showApp();
+      });
+  });
+  $("pw").addEventListener("keydown", function (e) { if (e.key === "Enter") $("loginBtn").click(); });
+  $("logout").addEventListener("click", function () {
+    sessionStorage.removeItem("kd-admin");
+    token = "";
+    showLogin("Signed out.");
+  });
+
+  document.querySelectorAll("nav button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.querySelectorAll("nav button").forEach(function (x) { x.classList.toggle("on", x === b); });
+      ["orders", "products", "reviews", "customers", "emails", "settings", "pages"].forEach(function (t) {
+        $("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab);
+      });
+    });
+  });
+
+  function load() {
+    api("GET", "/api/admin/state").then(function (s) {
+      state = s;
+      renderOrders();
+      renderProducts();
+      renderReviews();
+      renderCustomers();
+      loadEmails();
+      renderSettings();
+      renderPage();
+    }).catch(function () {});
+  }
+
+  // ----- orders -----
+  function renderOrders() {
+    var rows = state.orders.map(function (o) {
+      var items = o.lines.map(function (l) { return esc(l.name) + " × " + l.qty; }).join("<br>");
+      var opts = Object.keys(STATUS).map(function (k) {
+        return '<option value="' + k + '"' + (k === o.status ? " selected" : "") + ">" + STATUS[k] + "</option>";
+      }).join("");
+      return "<tr><td><strong>" + esc(o.number) + "</strong><br><span class='muted'>" + new Date(o.createdAt).toLocaleString("en-IN") + "</span></td>" +
+        "<td>" + esc(o.customer.name) + "<br>" + esc(o.customer.email) + "<br>" + esc(o.customer.phone) + "<br>" + esc(o.customer.line) + " — " + esc(o.customer.pin) + "</td>" +
+        "<td>" + items + "</td><td>" + money(o.total) + (o.discount ? "<br><span class='muted'>coupon " + esc(o.couponCode) + "</span>" : "") + "</td>" +
+        "<td><select data-order='" + esc(o.number) + "'>" + opts + "</select></td></tr>";
+    }).join("");
+    $("tab-orders").innerHTML = "<div class='card'><h3>Orders</h3><p class='muted'>Payment is on hold for every new order. Update the status as you progress each order. Customers see the status on the tracking page.</p></div>" +
+      (state.orders.length ? "<table><thead><tr><th>Order</th><th>Customer</th><th>Pieces</th><th>Total</th><th>Status</th></tr></thead><tbody>" + rows + "</tbody></table>" : "<p class='muted'>No orders yet.</p>");
+    $("tab-orders").querySelectorAll("select[data-order]").forEach(function (sel) {
+      sel.addEventListener("change", function () {
+        api("PUT", "/api/admin/orders/" + encodeURIComponent(sel.dataset.order), { status: sel.value })
+          .then(function () { flash("Order updated."); load(); }).catch(function (e) { flash(e.message, true); });
+      });
+    });
+  }
+
+  // ----- products -----
+  var editing = null;
+  function renderProducts() {
+    $("productList").innerHTML = "<table><thead><tr><th>Piece</th><th>Price</th><th>Stock</th><th>Category</th><th></th></tr></thead><tbody>" +
+      state.products.map(function (p) {
+        return "<tr><td><strong>" + esc(p.name) + "</strong><br><span class='muted'>" + esc(p.fabric) + "</span></td><td>" + money(p.price) + "</td>" +
+          "<td>" + (p.stock <= 2 ? "<span class='pill'>" + p.stock + " left</span>" : p.stock) + "</td><td>" + esc(p.category) + "</td>" +
+          "<td><button class='ghost' data-edit='" + esc(p.id) + "'>Edit</button></td></tr>";
+      }).join("") + "</tbody></table>";
+    $("productList").querySelectorAll("[data-edit]").forEach(function (b) {
+      b.addEventListener("click", function () { editing = b.dataset.edit; drawProductForm(); window.scrollTo(0, 0); });
+    });
+    drawProductForm();
+  }
+  function drawProductForm() {
+    var p = editing === "new" || !editing ? { id: "new", name: "", category: "silk", price: 0, stock: 0, fabric: "", description: "", image: "", photos: [], video: "" }
+      : state.products.find(function (x) { return x.id === editing; }) || { id: "new", name: "", category: "silk", price: 0, stock: 0, fabric: "", description: "", image: "", photos: [], video: "" };
+    $("productForm").innerHTML = "<h3>" + (p.id === "new" ? "Add a piece" : "Edit: " + esc(p.name)) + "</h3>" +
+      "<div class='row'><div><label>Name</label><input id='fName' value='" + esc(p.name) + "' /></div>" +
+      "<div><label>Fabric (used for 'you may also like')</label><input id='fFabric' value='" + esc(p.fabric) + "' /></div></div>" +
+      "<div class='row3'><div><label>Price (₹)</label><input id='fPrice' type='number' min='0' value='" + p.price + "' /></div>" +
+      "<div><label>Stock</label><input id='fStock' type='number' min='0' value='" + p.stock + "' /></div>" +
+      "<div><label>Category</label><select id='fCat'>" + ["silk", "cotton", "festive", "linen"].map(function (c) { return "<option" + (c === p.category ? " selected" : "") + ">" + c + "</option>"; }).join("") + "</select></div></div>" +
+      "<label>Description</label><textarea id='fDesc'>" + esc(p.description) + "</textarea>" +
+      "<label>Main image (path or web address)</label><input id='fImage' value='" + esc(p.image) + "' />" +
+      "<label>Extra photos (one per line)</label><textarea id='fPhotos'>" + esc((p.photos || []).join("\n")) + "</textarea>" +
+      "<label>Video (web address, optional)</label><input id='fVideo' value='" + esc(p.video) + "' />" +
+      "<div class='actions'><button class='primary' id='fSave'>Save piece</button>" +
+      (p.id !== "new" ? "<button class='danger' id='fDelete'>Delete</button>" : "") +
+      "<button class='ghost' id='fNew'>New piece</button></div>";
+    $("fSave").addEventListener("click", function () {
+      var body = {
+        name: $("fName").value, fabric: $("fFabric").value, price: $("fPrice").value, stock: $("fStock").value,
+        category: $("fCat").value, description: $("fDesc").value, image: $("fImage").value,
+        photos: $("fPhotos").value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean), video: $("fVideo").value
+      };
+      api("PUT", "/api/admin/products/" + (p.id === "new" ? "new" : encodeURIComponent(p.id)), body)
+        .then(function (saved) { editing = saved.id; flash("Piece saved."); load(); }).catch(function (e) { flash(e.message, true); });
+    });
+    if ($("fDelete")) $("fDelete").addEventListener("click", function () {
+      if (!confirm("Delete this piece? This cannot be undone.")) return;
+      api("DELETE", "/api/admin/products/" + encodeURIComponent(p.id)).then(function () { editing = null; flash("Piece deleted."); load(); });
+    });
+    $("fNew").addEventListener("click", function () { editing = "new"; drawProductForm(); });
+  }
+
+  // ----- reviews -----
+  function renderReviews() {
+    var list = state.reviews;
+    $("tab-reviews").innerHTML = "<div class='card'><h3>Reviews</h3><p class='muted'>Reviews appear on the site only after you approve them.</p></div>" +
+      (list.length ? "<table><thead><tr><th>Piece</th><th>Review</th><th>Status</th><th></th></tr></thead><tbody>" + list.map(function (r) {
+        return "<tr><td>" + esc(r.productName) + "</td><td><strong>" + esc(r.name) + "</strong> · " + r.rating + "/5<br>" + esc(r.text) +
+          (r.photo ? "<br><a href='" + esc(r.photo) + "' target='_blank'>photo</a>" : "") + "</td>" +
+          "<td>" + (r.approved ? "<span class='pill'>Approved</span>" : "Waiting") + "</td>" +
+          "<td><div class='actions'>" + (r.approved ? "<button class='ghost' data-rev='" + r.id + "' data-ok='0'>Hide</button>" : "<button class='primary' data-rev='" + r.id + "' data-ok='1'>Approve</button>") +
+          "<button class='danger' data-del='" + r.id + "'>Delete</button></div></td></tr>";
+      }).join("") + "</tbody></table>" : "<p class='muted'>No reviews yet.</p>");
+    $("tab-reviews").querySelectorAll("[data-rev]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        api("PUT", "/api/admin/reviews/" + b.dataset.rev + "/x", { approved: b.dataset.ok === "1" }).then(function () { flash("Review updated."); load(); });
+      });
+    });
+    $("tab-reviews").querySelectorAll("[data-del]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        api("DELETE", "/api/admin/reviews/" + b.dataset.del + "/x").then(function () { flash("Review deleted."); load(); });
+      });
+    });
+  }
+
+  // ----- customers -----
+  function renderCustomers() {
+    $("tab-customers").innerHTML = "<div class='card'><h3>Customer accounts</h3></div>" +
+      (state.users.length ? "<table><thead><tr><th>Name</th><th>Email</th><th>Saved addresses</th></tr></thead><tbody>" +
+        state.users.map(function (u) { return "<tr><td>" + esc(u.name) + "</td><td>" + esc(u.email) + "</td><td>" + u.addresses.length + "</td></tr>"; }).join("") +
+        "</tbody></table>" : "<p class='muted'>No accounts yet.</p>");
+  }
+
+  // ----- emails -----
+  function loadEmails() {
+    api("GET", "/api/admin/emails").then(function (res) {
+      var list = res.emails || [];
+      var note = res.sendingEnabled
+        ? "Sending is on. Queued emails are sent automatically."
+        : "Sending is off. Emails are kept here only. Set MAIL_ENABLED=true and your mail server to send them.";
+      $("tab-emails").innerHTML = "<div class='card'><h3>Emails</h3><p class='muted'>" + note + "</p></div>" +
+        (list.length ? "<table><thead><tr><th>When</th><th>To</th><th>Subject</th><th>Status</th></tr></thead><tbody>" +
+          list.map(function (m) {
+            return "<tr><td>" + new Date(m.createdAt).toLocaleString("en-IN") + "</td><td>" + esc(m.to) + "</td>" +
+              "<td><details><summary>" + esc(m.subject) + "</summary><pre style='white-space:pre-wrap'>" + esc(m.body) + "</pre></details></td>" +
+              "<td>" + esc(m.status) + (m.error ? "<br><span class='muted'>" + esc(m.error) + "</span>" : "") + "</td></tr>";
+          }).join("") + "</tbody></table>" : "<p class='muted'>No emails yet.</p>");
+    }).catch(function () {
+      $("tab-emails").innerHTML = "<div class='card'><p class='muted'>Emails are available when the Java backend is running.</p></div>";
+    });
+  }
+
+  // ----- settings -----
+  function renderSettings() {
+    var s = state.settings;
+    $("saleTitle").value = s.sale.title || "";
+    $("saleEnds").value = s.sale.endsAt ? s.sale.endsAt.slice(0, 16) : "";
+    $("giftWrap").value = s.giftWrapPrice || 0;
+    $("coupons").value = Object.keys(s.coupons).map(function (c) { return [c, s.coupons[c].percent, s.coupons[c].active].join(","); }).join("\n");
+    $("delivery").value = (s.delivery || []).map(function (z) { return [z.prefix, z.label, z.days, z.fee].join(","); }).join("\n");
+  }
+  $("saveSettings").addEventListener("click", function () {
+    var coupons = {};
+    $("coupons").value.split("\n").forEach(function (line) {
+      var parts = line.split(",").map(function (x) { return x.trim(); });
+      if (parts[0]) coupons[parts[0].toUpperCase()] = { percent: Number(parts[1]) || 0, active: parts[2] !== "false" };
+    });
+    var delivery = $("delivery").value.split("\n").map(function (line) {
+      var p = line.split(",").map(function (x) { return x.trim(); });
+      return { prefix: p[0] || "", label: p[1] || "", days: p[2] || "", fee: Number(p[3]) || 0 };
+    }).filter(function (z) { return z.days || z.label; });
+    var ends = $("saleEnds").value;
+    api("PUT", "/api/admin/settings", {
+      sale: { title: $("saleTitle").value, endsAt: ends ? new Date(ends).toISOString() : "" },
+      giftWrapPrice: $("giftWrap").value, coupons: coupons, delivery: delivery
+    }).then(function () { flash("Settings saved."); load(); }).catch(function (e) { flash(e.message, true); });
+  });
+
+  // ----- pages -----
+  function renderPage() {
+    var slug = $("pageSlug").value;
+    var pg = state.pages[slug] || { title: "", body: "" };
+    $("pageTitle").value = pg.title;
+    $("pageBody").value = pg.body;
+  }
+  $("pageSlug").addEventListener("change", renderPage);
+  $("savePage").addEventListener("click", function () {
+    api("PUT", "/api/admin/pages/" + $("pageSlug").value, { title: $("pageTitle").value, body: $("pageBody").value })
+      .then(function () { flash("Page saved."); load(); }).catch(function (e) { flash(e.message, true); });
+  });
+
+  if (token) showApp(); else showLogin("");
+})();
+</script>
+</body>
+</html>

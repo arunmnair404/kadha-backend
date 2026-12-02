@@ -1,0 +1,220 @@
+package com.kadha.store.service;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kadha.store.domain.EmailMessage;
+import com.kadha.store.domain.SavedCart;
+import com.kadha.store.repo.EmailRepository;
+import com.kadha.store.repo.ProductRepository;
+import com.kadha.store.repo.SavedCartRepository;
+import com.kadha.store.repo.UserRepository;
+import com.kadha.store.domain.AppUser;
+import com.kadha.store.domain.StoreOrder;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+import java.util.stream.Collectors;
+
+/**
+ * Email: builds the messages, keeps them in a queue, and sends them.
+ * Sending happens only when kadha.mail.enabled=true. Otherwise messages are kept as "logged"
+ * so you can read them in the admin panel.
+ */
+@Service
+public class EmailService {
+
+    private final EmailRepository emails;
+    private final SavedCartRepository carts;
+    private final UserRepository users;
+    private final ObjectProvider<JavaMailSender> mailSender;
+    private final boolean enabled;
+    private final String from;
+    private final String storeName;
+    private final long abandonHours;
+    private final SecureRandom random = new SecureRandom();
+
+    private final ProductRepository products;
+    private final ObjectMapper json;
+
+    public EmailService(EmailRepository emails, SavedCartRepository carts, UserRepository users,
+                        ProductRepository products, ObjectMapper json,
+                        ObjectProvider<JavaMailSender> mailSender,
+                        @Value("${kadha.mail.enabled}") boolean enabled,
+                        @Value("${kadha.mail.from}") String from,
+                        @Value("${kadha.mail.store-name}") String storeName,
+                        @Value("${kadha.mail.abandon-hours}") long abandonHours) {
+        this.emails = emails;
+        this.carts = carts;
+        this.users = users;
+        this.products = products;
+        this.json = json;
+        this.mailSender = mailSender;
+        this.enabled = enabled;
+        this.from = from;
+        this.storeName = storeName;
+        this.abandonHours = abandonHours;
+    }
+
+    // ---------- queueing ----------
+
+    @Transactional
+    public void enqueue(String to, String subject, String body) {
+        if (to == null || !to.contains("@")) return;
+        EmailMessage m = new EmailMessage();
+        m.setId(randomId());
+        m.setToAddress(to);
+        m.setSubject(subject);
+        m.setBody(body);
+        m.setStatus(enabled ? "queued" : "logged");
+        emails.save(m);
+    }
+
+    private String randomId() {
+        byte[] b = new byte[8];
+        random.nextBytes(b);
+        return HexFormat.of().formatHex(b);
+    }
+
+    // ---------- messages ----------
+
+    public void orderConfirmation(StoreOrder o) {
+        StringBuilder items = new StringBuilder();
+        o.getLines().forEach(l -> items.append("  ").append(l.getName()).append(" × ").append(l.getQty())
+                .append("  ").append(rupees(l.getPrice() * l.getQty())).append("\n"));
+        String body = "Thank you for your order at " + storeName + ".\n\n"
+                + "Order number: " + o.getNumber() + "\n\n"
+                + items
+                + "\nSubtotal: " + rupees(o.getSubtotal())
+                + (o.getDiscount() > 0 ? "\nCoupon " + o.getCouponCode() + ": −" + rupees(o.getDiscount()) : "")
+                + (o.getGiftWrap() > 0 ? "\nGift wrap: " + rupees(o.getGiftWrap()) : "")
+                + "\nDelivery: " + (o.getDelivery() > 0 ? rupees(o.getDelivery()) : "no charge")
+                + "\nTotal: " + rupees(o.getTotal()) + "\n\n"
+                + "Payment is on hold. Our team will contact you to complete payment before dispatch.\n\n"
+                + "You can follow your order with the order number and this email address on our tracking page.\n\n"
+                + storeName;
+        enqueue(o.getCustomerEmail(), "Order " + o.getNumber() + " received", body);
+    }
+
+    public void statusUpdate(StoreOrder o, String statusLabel) {
+        String body = "Hello " + o.getCustomerName() + ",\n\n"
+                + "Your order " + o.getNumber() + " is now: " + statusLabel + ".\n\n"
+                + storeName;
+        enqueue(o.getCustomerEmail(), "Order " + o.getNumber() + ": " + statusLabel, body);
+    }
+
+    public void welcome(AppUser u) {
+        String body = "Hello " + u.getName() + ",\n\n"
+                + "Welcome to " + storeName + ". Your account is ready.\n\n"
+                + "Your bag is saved between visits, and you can track orders from your account.\n\n"
+                + storeName;
+        enqueue(u.getEmail(), "Welcome to " + storeName, body);
+    }
+
+    private void abandonedCartReminder(AppUser u, List<String> names) {
+        String body = "Hello " + u.getName() + ",\n\n"
+                + "You left these pieces in your bag:\n  " + String.join("\n  ", names) + "\n\n"
+                + "They are still waiting for you at " + storeName + ".\n\n"
+                + storeName;
+        enqueue(u.getEmail(), "Your bag at " + storeName, body);
+    }
+
+    static String rupees(int n) {
+        return "₹" + String.format(Locale.ENGLISH, "%,d", n);
+    }
+
+    // ---------- abandoned carts ----------
+
+    @Transactional
+    public void saveCart(AppUser u, List<Map<String, Object>> items) {
+        SavedCart c = carts.findById(u.getId()).orElseGet(() -> {
+            SavedCart n = new SavedCart();
+            n.setUserId(u.getId());
+            return n;
+        });
+        List<Map<String, Object>> clean = items.stream().limit(30).map(i -> Map.<String, Object>of(
+                "id", String.valueOf(i.getOrDefault("id", "")),
+                "qty", Math.max(1, Math.min(20, StoreService.intOf(i.get("qty"), 1))))).toList();
+        c.setItemsJson(toJson(clean));
+        c.setUpdatedAt(Instant.now());
+        c.setReminded(false);
+        carts.save(c);
+    }
+
+    @Transactional
+    public void clearCart(String userId) {
+        carts.deleteById(userId);
+    }
+
+    private static String toJson(List<Map<String, Object>> items) {
+        return items.stream().map(i -> "{\"id\":\"" + i.get("id") + "\",\"qty\":" + i.get("qty") + "}")
+                .collect(Collectors.joining(",", "[", "]"));
+    }
+
+    // ---------- scheduled work ----------
+
+    /** Every hour: queue a reminder for bags left behind for longer than the set number of hours. */
+    @Scheduled(fixedDelayString = "PT1H", initialDelayString = "PT1M")
+    @Transactional
+    public void queueAbandonedCartReminders() {
+        Instant cutoff = Instant.now().minus(abandonHours, ChronoUnit.HOURS);
+        for (SavedCart c : carts.findByRemindedFalseAndUpdatedAtBefore(cutoff)) {
+            AppUser u = users.findById(c.getUserId()).orElse(null);
+            if (u == null || c.getItemsJson().equals("[]")) continue;
+            List<String> names = new ArrayList<>();
+            try {
+                List<Map<String, Object>> items = json.readValue(c.getItemsJson(), new TypeReference<List<Map<String, Object>>>() {});
+                for (Map<String, Object> it : items) {
+                    String name = products.findById(String.valueOf(it.get("id"))).map(p -> p.getName()).orElse(null);
+                    if (name != null) names.add(name + " × " + it.get("qty"));
+                }
+            } catch (Exception e) {
+                names.clear();
+            }
+            if (names.isEmpty()) continue;
+            abandonedCartReminder(u, names);
+            c.setReminded(true);
+            carts.save(c);
+        }
+    }
+
+    /** Every 30 seconds: send queued emails if a mail server is configured. */
+    @Scheduled(fixedDelay = 30_000, initialDelay = 10_000)
+    public void sendQueued() {
+        if (!enabled) return;
+        JavaMailSender sender = mailSender.getIfAvailable();
+        if (sender == null) return;
+        for (EmailMessage m : emails.findByStatusOrderByCreatedAtAsc("queued")) {
+            try {
+                SimpleMailMessage msg = new SimpleMailMessage();
+                msg.setFrom(from);
+                msg.setTo(m.getToAddress());
+                msg.setSubject(m.getSubject());
+                msg.setText(m.getBody());
+                sender.send(msg);
+                m.setStatus("sent");
+                m.setSentAt(Instant.now());
+            } catch (Exception e) {
+                m.setStatus("failed");
+                m.setError(String.valueOf(e.getMessage()).substring(0, Math.min(290, String.valueOf(e.getMessage()).length())));
+            }
+            emails.save(m);
+        }
+    }
+
+    public List<EmailMessage> recent() {
+        return emails.findTop100ByOrderByCreatedAtDesc();
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+}
