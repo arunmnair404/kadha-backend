@@ -108,7 +108,7 @@ public class PublicApi {
     @GetMapping("/settings")
     public Map<String, Object> settings() {
         SiteSettings s = store.getSettings();
-        return Map.of("sale", s.sale(), "giftWrapPrice", s.giftWrapPrice());
+        return Map.of("sale", s.sale(), "giftWrapPrice", s.giftWrapPrice(), "topBar", s.topBar());
     }
 
     @GetMapping("/pages/{slug}")
