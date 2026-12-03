@@ -17,6 +17,9 @@ public class AuthToken {
 
     private Instant createdAt = Instant.now();
 
+    // When the token was last used. Tokens idle too long are rejected and deleted.
+    private Instant lastActiveAt = Instant.now();
+
     public AuthToken() {}
     public AuthToken(String token, String userId) {
         this.token = token;
@@ -29,4 +32,6 @@ public class AuthToken {
     public void setUserId(String userId) { this.userId = userId; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+    public Instant getLastActiveAt() { return lastActiveAt; }
+    public void setLastActiveAt(Instant lastActiveAt) { this.lastActiveAt = lastActiveAt; }
 }

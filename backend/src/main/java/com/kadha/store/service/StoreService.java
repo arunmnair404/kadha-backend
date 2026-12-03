@@ -14,6 +14,7 @@ import javax.crypto.spec.PBEKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -41,12 +42,25 @@ public class StoreService {
     private final EmailService mailer;
     private final SecureRandom random = new SecureRandom();
     private final AdminUserRepository admins;
-    private final java.util.Map<String, String> adminSessions = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Staff sessions are kept in memory, each with the time it was last used. */
+    private static final class AdminSession {
+        final String userId;
+        volatile Instant lastActive = Instant.now();
+        AdminSession(String userId) { this.userId = userId; }
+    }
+    private final java.util.Map<String, AdminSession> adminSessions = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** A signed-in session is ended after this long with no requests (kadha.idle-timeout-minutes, default 30). */
+    private final Duration IDLE_TIMEOUT;
+    /** How often a customer's last-active time is written to the database (avoids a write on every request). */
+    private static final Duration ACTIVITY_WRITE_INTERVAL = Duration.ofMinutes(1);
 
     public StoreService(ProductRepository products, ReviewRepository reviews, UserRepository users,
                         TokenRepository tokens, OrderRepository orders, SettingRepository settings,
                         ObjectMapper json, @Value("${kadha.admin-password}") String adminPassword,
-                        EmailService mailer, AdminUserRepository admins) {
+                        EmailService mailer, AdminUserRepository admins,
+                        @Value("${kadha.idle-timeout-minutes:30}") long idleTimeoutMinutes) {
+        this.IDLE_TIMEOUT = Duration.ofMinutes(idleTimeoutMinutes);
         this.mailer = mailer;
         this.admins = admins;
         this.products = products;
@@ -229,6 +243,7 @@ public class StoreService {
         u.setEmail(email);
         u.setSalt(randomHex(16));
         u.setHash(hashPassword(password, u.getSalt()));
+        u.setLastLoginAt(Instant.now());
         users.save(u);
         mailer.welcome(u);
         return Map.of("token", newToken(u), "user", publicUser(u));
@@ -241,12 +256,17 @@ public class StoreService {
         else mailer.saveCart(u, items);
     }
 
+    @Transactional
     public Map<String, Object> login(Map<String, Object> body) {
         String email = str(body, "email").trim().toLowerCase(Locale.ROOT);
         AppUser u = users.findByEmail(email).orElse(null);
         if (u == null || !sameText(hashPassword(str(body, "password"), u.getSalt()), u.getHash())) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Email or password is not right.");
         }
+        // Keep the previous sign-in so the account can show when they last logged in before this visit.
+        u.setPreviousLoginAt(u.getLastLoginAt());
+        u.setLastLoginAt(Instant.now());
+        users.save(u);
         return Map.of("token", newToken(u), "user", publicUser(u));
     }
 
@@ -261,9 +281,23 @@ public class StoreService {
         if (token != null && !token.isEmpty()) tokens.deleteById(token);
     }
 
+    /** Returns the customer for a token. A token idle for IDLE_TIMEOUT is deleted and treated as signed out. */
+    @Transactional
     public AppUser userForToken(String token) {
         if (token == null || token.isEmpty()) return null;
-        return tokens.findById(token).flatMap(t -> users.findById(t.getUserId())).orElse(null);
+        AuthToken t = tokens.findById(token).orElse(null);
+        if (t == null) return null;
+        Instant now = Instant.now();
+        Instant last = t.getLastActiveAt() != null ? t.getLastActiveAt() : t.getCreatedAt();
+        if (Duration.between(last, now).compareTo(IDLE_TIMEOUT) > 0) {
+            tokens.delete(t);
+            return null;
+        }
+        if (Duration.between(last, now).compareTo(ACTIVITY_WRITE_INTERVAL) > 0) {
+            t.setLastActiveAt(now);
+            tokens.save(t);
+        }
+        return users.findById(t.getUserId()).orElse(null);
     }
 
     public Map<String, Object> publicUser(AppUser u) {
@@ -272,6 +306,8 @@ public class StoreService {
         m.put("name", u.getName());
         m.put("email", u.getEmail());
         m.put("addresses", addresses(u));
+        m.put("lastLoginAt", u.getLastLoginAt() == null ? null : u.getLastLoginAt().toString());
+        m.put("previousLoginAt", u.getPreviousLoginAt() == null ? null : u.getPreviousLoginAt().toString());
         return m;
     }
 
@@ -441,14 +477,22 @@ public class StoreService {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Username or password is not right.");
         }
         String token = randomHex(24);
-        adminSessions.put(token, u.getId());
+        adminSessions.put(token, new AdminSession(u.getId()));
         return token;
     }
 
+    /** Returns the staff member for a token. A token idle for IDLE_TIMEOUT is removed and treated as signed out. */
     public AdminUser adminForToken(String token) {
         if (token == null || token.isEmpty()) return null;
-        String id = adminSessions.get(token);
-        return id == null ? null : admins.findById(id).orElse(null);
+        AdminSession s = adminSessions.get(token);
+        if (s == null) return null;
+        Instant now = Instant.now();
+        if (Duration.between(s.lastActive, now).compareTo(IDLE_TIMEOUT) > 0) {
+            adminSessions.remove(token);
+            return null;
+        }
+        s.lastActive = now;
+        return admins.findById(s.userId).orElse(null);
     }
 
     public boolean isAdmin(String token) {
@@ -513,7 +557,7 @@ public class StoreService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Keep at least one owner account.");
         }
         admins.delete(u);
-        adminSessions.values().removeIf(id::equals);
+        adminSessions.values().removeIf(s -> id.equals(s.userId));
     }
 
     /** First run: create the owner account from ADMIN_PASSWORD (username "admin") if no staff exist. */

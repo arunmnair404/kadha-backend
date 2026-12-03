@@ -29,6 +29,10 @@ public class AppUser {
 
     private Instant createdAt = Instant.now();
 
+    // Time of the most recent sign-in, and the sign-in before that (shown as "last logged in").
+    private Instant lastLoginAt;
+    private Instant previousLoginAt;
+
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
     public String getName() { return name; }
@@ -43,4 +47,8 @@ public class AppUser {
     public void setAddressesJson(String addressesJson) { this.addressesJson = addressesJson; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+    public Instant getLastLoginAt() { return lastLoginAt; }
+    public void setLastLoginAt(Instant lastLoginAt) { this.lastLoginAt = lastLoginAt; }
+    public Instant getPreviousLoginAt() { return previousLoginAt; }
+    public void setPreviousLoginAt(Instant previousLoginAt) { this.previousLoginAt = previousLoginAt; }
 }
