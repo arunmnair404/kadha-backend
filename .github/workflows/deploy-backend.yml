@@ -40,6 +40,14 @@ jobs:
           token: ${{ secrets.FRONTEND_READ_TOKEN }}
           path: frontend
 
+      - name: Set up Java and Maven cache
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
       - name: Run backend tests
         run: |
           cd backend
