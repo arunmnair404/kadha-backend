@@ -23,11 +23,15 @@ import java.util.stream.Collectors;
 @Service
 public class StoreService {
 
-    private static final String[] STATUSES = {"awaiting_payment", "processing", "dispatched", "delivered", "cancelled"};
+    /** Order statuses in delivery order. "dispatched" is kept only so orders saved before shipping steps existed still load. */
+    private static final String[] STATUSES = {"awaiting_payment", "processing", "packed", "shipped", "in_transit", "delivered", "cancelled", "dispatched"};
     private static final Map<String, String> STATUS_LABEL = Map.of(
             "awaiting_payment", "Order placed, payment on hold",
             "processing", "Being prepared by our artisans",
-            "dispatched", "Dispatched",
+            "packed", "Packed and ready to ship",
+            "shipped", "Shipped",
+            "in_transit", "In transit",
+            "dispatched", "Shipped",
             "delivered", "Delivered",
             "cancelled", "Cancelled");
 
@@ -546,6 +550,8 @@ public class StoreService {
         m.put("giftWrap", o.getGiftWrap());
         m.put("delivery", o.getDelivery());
         m.put("total", o.getTotal());
+        m.put("paymentId", o.getPaymentId() == null ? "" : o.getPaymentId());
+        m.put("razorpayOrderId", o.getRazorpayOrderId() == null ? "" : o.getRazorpayOrderId());
         m.put("customer", Map.of(
                 "name", o.getCustomerName(), "email", o.getCustomerEmail(), "phone", o.getCustomerPhone(),
                 "line", o.getCustomerLine(), "pin", o.getCustomerPin()));
