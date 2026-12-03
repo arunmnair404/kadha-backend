@@ -24,6 +24,26 @@ public class Product {
     @Column(length = 80)
     private String fabric;
 
+    // Shown on the product page under Details. Empty values are hidden.
+    @Column(length = 120)
+    private String weave;
+    @Column(length = 120)
+    private String weight;
+    @Column(length = 120)
+    private String pallu;
+    @Column(length = 120)
+    private String blouse;
+
+    // Tags used by the collections filters. Empty values are not offered as filters.
+    @Column(length = 120)
+    private String cluster;
+    @Column(length = 60)
+    private String colour;
+    @Column(length = 60)
+    private String occasion;
+    @Column(length = 60)
+    private String loomBatch;
+
     @Column(length = 2000)
     private String description;
 
@@ -54,6 +74,22 @@ public class Product {
     public void setStock(int stock) { this.stock = stock; }
     public String getFabric() { return fabric; }
     public void setFabric(String fabric) { this.fabric = fabric; }
+    public String getWeave() { return weave; }
+    public void setWeave(String weave) { this.weave = weave; }
+    public String getWeight() { return weight; }
+    public void setWeight(String weight) { this.weight = weight; }
+    public String getPallu() { return pallu; }
+    public void setPallu(String pallu) { this.pallu = pallu; }
+    public String getBlouse() { return blouse; }
+    public void setBlouse(String blouse) { this.blouse = blouse; }
+    public String getCluster() { return cluster; }
+    public void setCluster(String cluster) { this.cluster = cluster; }
+    public String getColour() { return colour; }
+    public void setColour(String colour) { this.colour = colour; }
+    public String getOccasion() { return occasion; }
+    public void setOccasion(String occasion) { this.occasion = occasion; }
+    public String getLoomBatch() { return loomBatch; }
+    public void setLoomBatch(String loomBatch) { this.loomBatch = loomBatch; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
     public String getImage() { return image; }
