@@ -42,6 +42,12 @@ public class StoreOrder {
 
     private Instant createdAt = Instant.now();
 
+    // Razorpay ids: the payment order created for this order, and the payment once it is verified.
+    @Column(length = 64)
+    private String razorpayOrderId;
+    @Column(length = 64)
+    private String paymentId;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @OrderBy("id ASC")
     private List<OrderLine> lines = new ArrayList<>();
@@ -80,6 +86,10 @@ public class StoreOrder {
     public void setCustomerPin(String v) { this.customerPin = v; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+    public String getRazorpayOrderId() { return razorpayOrderId; }
+    public void setRazorpayOrderId(String v) { this.razorpayOrderId = v; }
+    public String getPaymentId() { return paymentId; }
+    public void setPaymentId(String v) { this.paymentId = v; }
     public List<OrderLine> getLines() { return lines; }
     public void setLines(List<OrderLine> lines) { this.lines = lines; }
     public List<OrderEvent> getTimeline() { return timeline; }

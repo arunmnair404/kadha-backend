@@ -73,7 +73,7 @@ jobs:
             --platform managed \
             --add-cloudsql-instances "$SQL_INSTANCE" \
             --set-env-vars "SPRING_PROFILES_ACTIVE=prod,DB_USER=kadha_app,DB_URL=jdbc:postgresql:///kadha?cloudSqlInstance=$SQL_INSTANCE&socketFactory=com.google.cloud.sql.postgres.SocketFactory,MAIL_ENABLED=true,MAIL_HOST=smtp.gmail.com,MAIL_PORT=587,MAIL_USERNAME=${{ vars.MAIL_USERNAME }},MAIL_FROM=${{ vars.MAIL_FROM }}" \
-            --set-secrets "DB_PASSWORD=kadha-db-password:latest,ADMIN_PASSWORD=kadha-admin-password:latest,MAIL_PASSWORD=kadha-mail-password:latest" \
+            --set-secrets "DB_PASSWORD=kadha-db-password:latest,ADMIN_PASSWORD=kadha-admin-password:latest,MAIL_PASSWORD=kadha-mail-password:latest,RAZORPAY_KEY_ID=kadha-razorpay-key-id:latest,RAZORPAY_KEY_SECRET=kadha-razorpay-key-secret:latest,RAZORPAY_WEBHOOK_SECRET=kadha-razorpay-webhook-secret:latest" \
             --allow-unauthenticated
 
       - name: Show the live address

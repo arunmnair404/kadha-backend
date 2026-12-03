@@ -127,6 +127,21 @@ public class PublicApi {
         return ResponseEntity201.created(store.placeOrder(body, u));
     }
 
+    /** Called by the storefront after Razorpay Checkout succeeds. The signature is checked before the order is marked paid. */
+    @PostMapping("/orders/{number}/payment")
+    public Map<String, Object> verifyPayment(@PathVariable String number, @RequestBody Map<String, Object> body) {
+        return store.verifyPayment(number, body);
+    }
+
+    /** Razorpay calls this after a payment is captured. The signature is checked against the raw body. */
+    @PostMapping("/razorpay/webhook")
+    public ResponseEntity<Void> razorpayWebhook(
+            @RequestHeader(value = "X-Razorpay-Signature", required = false) String signature,
+            @RequestBody String rawBody) {
+        store.razorpayWebhook(rawBody, signature);
+        return ResponseEntity.ok().build();
+    }
+
     @GetMapping("/orders/track")
     public Map<String, Object> track(@RequestParam(defaultValue = "") String number,
                                      @RequestParam(defaultValue = "") String email) {

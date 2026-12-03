@@ -9,4 +9,5 @@ public interface OrderRepository extends JpaRepository<StoreOrder, String> {
     List<StoreOrder> findByUserIdOrderByCreatedAtDesc(String userId);
     List<StoreOrder> findAllByOrderByCreatedAtDesc();
     Optional<StoreOrder> findByNumber(String number);
+    Optional<StoreOrder> findByRazorpayOrderId(String razorpayOrderId);
 }

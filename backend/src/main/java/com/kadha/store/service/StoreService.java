@@ -42,6 +42,7 @@ public class StoreService {
     private final EmailService mailer;
     private final SecureRandom random = new SecureRandom();
     private final AdminUserRepository admins;
+    private final RazorpayClient razorpay;
     /** Staff sessions are kept in memory, each with the time it was last used. */
     private static final class AdminSession {
         final String userId;
@@ -59,8 +60,10 @@ public class StoreService {
                         TokenRepository tokens, OrderRepository orders, SettingRepository settings,
                         ObjectMapper json, @Value("${kadha.admin-password}") String adminPassword,
                         EmailService mailer, AdminUserRepository admins,
-                        @Value("${kadha.idle-timeout-minutes:30}") long idleTimeoutMinutes) {
+                        @Value("${kadha.idle-timeout-minutes:30}") long idleTimeoutMinutes,
+                        RazorpayClient razorpay) {
         this.IDLE_TIMEOUT = Duration.ofMinutes(idleTimeoutMinutes);
+        this.razorpay = razorpay;
         this.mailer = mailer;
         this.admins = admins;
         this.products = products;
@@ -426,11 +429,87 @@ public class StoreService {
             order.getLines().add(new OrderLine(order, p.getId(), p.getName(), p.getPrice(), quantities.get(i)));
         }
         order.getTimeline().add(new OrderEvent(order, "awaiting_payment"));
+        // Online payment: create the Razorpay order before saving. If that fails, the transaction rolls back (stock too).
+        // The id must be set before save(): save() can return a new managed copy.
+        if (razorpay.enabled()) order.setRazorpayOrderId(razorpay.createOrder(order.getNumber(), total));
         orders.save(order);
-        mailer.orderConfirmation(order);
         if (user != null) mailer.clearCart(user.getId());
+
+        if (razorpay.enabled()) {
+            Map<String, Object> payment = Map.of(
+                    "keyId", razorpay.keyId(),
+                    "orderId", order.getRazorpayOrderId(),
+                    "amount", total * 100,
+                    "currency", "INR",
+                    "name", order.getCustomerName(),
+                    "email", order.getCustomerEmail(),
+                    "phone", order.getCustomerPhone());
+            // The confirmation email is sent once the payment is verified.
+            return Map.of("ok", true, "order", orderView(order), "payment", payment,
+                    "message", "Order created. Complete the payment to confirm it.");
+        }
+
+        mailer.orderConfirmation(order);
         return Map.of("ok", true, "order", orderView(order),
                 "message", "Order received. Payment is on hold, and our team will contact you to complete it.");
+    }
+
+    /** Confirms a Razorpay payment after the customer pays in Checkout. Checks the signature before marking the order paid. */
+    @Transactional
+    public Map<String, Object> verifyPayment(String number, Map<String, Object> body) {
+        StoreOrder o = orders.findByNumber(number.trim().toUpperCase(Locale.ROOT))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "We could not find that order."));
+        String orderId = str(body, "razorpay_order_id");
+        String paymentId = str(body, "razorpay_payment_id");
+        String signature = str(body, "razorpay_signature");
+        if (o.getRazorpayOrderId() == null || !o.getRazorpayOrderId().equals(orderId)
+                || !razorpay.verifySignature(orderId, paymentId, signature)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "We could not confirm your payment. Please contact us with your order number.");
+        }
+        if (!"awaiting_payment".equals(o.getStatus())) {
+            // Already confirmed (for example, a retried request): nothing more to do.
+            if (paymentId.equals(o.getPaymentId())) {
+                return Map.of("ok", true, "order", orderView(o), "message", "Payment received. Thank you.");
+            }
+            throw new ApiException(HttpStatus.CONFLICT, "This order is no longer waiting for payment.");
+        }
+        markPaid(o, paymentId);
+        return Map.of("ok", true, "order", orderView(o), "message", "Payment received. Thank you.");
+    }
+
+    /** Moves an order that is waiting for payment to "processing" and sends the confirmation email. */
+    private void markPaid(StoreOrder o, String paymentId) {
+        o.setPaymentId(paymentId);
+        o.setStatus("processing");
+        o.getTimeline().add(new OrderEvent(o, "processing"));
+        orders.save(o);
+        mailer.orderConfirmation(o);
+    }
+
+    /**
+     * Razorpay webhook. Handles payment.captured so an order is still marked paid when the customer
+     * closes the browser before the storefront confirms the payment. Other events are ignored.
+     */
+    @Transactional
+    public void razorpayWebhook(String rawBody, String signature) {
+        if (!razorpay.webhookEnabled()) throw new ApiException(HttpStatus.NOT_FOUND, "Not found");
+        if (!razorpay.verifyWebhookSignature(rawBody, signature)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid signature.");
+        }
+        com.fasterxml.jackson.databind.JsonNode root;
+        try {
+            root = json.readTree(rawBody);
+        } catch (Exception e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid payload.");
+        }
+        if (!"payment.captured".equals(root.path("event").asText())) return;
+        com.fasterxml.jackson.databind.JsonNode payment = root.path("payload").path("payment").path("entity");
+        String orderId = payment.path("order_id").asText("");
+        String paymentId = payment.path("id").asText("");
+        if (orderId.isEmpty() || paymentId.isEmpty()) return;
+        orders.findByRazorpayOrderId(orderId).ifPresent(o -> {
+            if ("awaiting_payment".equals(o.getStatus())) markPaid(o, paymentId);
+        });
     }
 
     private String nextOrderNumber() {

@@ -10,3 +10,8 @@ Thumbs.db
 
 # Frontend checked out by the deploy workflow (kept in its own repository)
 frontend/
+
+# Local secrets (Razorpay keys, mail passwords)
+.env
+.env.*
+!.env.example
