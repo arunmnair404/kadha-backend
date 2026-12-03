@@ -78,8 +78,8 @@ public class EmailService {
 
     /** Queues an email with a plain-text body and an optional HTML version. */
     @Transactional
-    public void enqueue(String to, String subject, String body, String html) {
-        if (to == null || !to.contains("@")) return;
+    public EmailMessage enqueue(String to, String subject, String body, String html) {
+        if (to == null || !to.contains("@")) return null;
         EmailMessage m = new EmailMessage();
         m.setId(randomId());
         m.setToAddress(to);
@@ -87,7 +87,48 @@ public class EmailService {
         m.setBody(body);
         m.setHtmlBody(html);
         m.setStatus(enabled ? "queued" : "logged");
+        return emails.save(m);
+    }
+
+    /**
+     * Sends one queued message right away, while the request is still running. The Cloud Run
+     * background timer can't reliably reach the database, so order updates don't wait for it.
+     * If this fails the message stays marked "failed" in the admin Emails tab.
+     */
+    @Transactional
+    public void sendNow(EmailMessage m) {
+        if (m == null || !enabled || !"queued".equals(m.getStatus())) return;
+        JavaMailSender sender = mailSender.getIfAvailable();
+        if (sender == null) return;
+        deliver(sender, m);
         emails.save(m);
+    }
+
+    private void deliver(JavaMailSender sender, EmailMessage m) {
+        try {
+            if (m.getHtmlBody() != null) {
+                MimeMessage mime = sender.createMimeMessage();
+                MimeMessageHelper helper = new MimeMessageHelper(mime, true, "UTF-8");
+                helper.setFrom(from);
+                helper.setTo(m.getToAddress());
+                helper.setSubject(m.getSubject());
+                helper.setText(m.getBody(), m.getHtmlBody());
+                sender.send(mime);
+            } else {
+                SimpleMailMessage msg = new SimpleMailMessage();
+                msg.setFrom(from);
+                msg.setTo(m.getToAddress());
+                msg.setSubject(m.getSubject());
+                msg.setText(m.getBody());
+                sender.send(msg);
+            }
+            m.setStatus("sent");
+            m.setSentAt(Instant.now());
+        } catch (Exception e) {
+            m.setStatus("failed");
+            String err = String.valueOf(e.getMessage());
+            m.setError(err.substring(0, Math.min(290, err.length())));
+        }
     }
 
     private String randomId() {
@@ -133,7 +174,7 @@ public class EmailService {
         String body = "Hello " + o.getCustomerName() + ",\n\n"
                 + "Your order " + o.getNumber() + " is now: " + statusLabel + ".\n\n"
                 + storeName;
-        enqueue(o.getCustomerEmail(), "Order " + o.getNumber() + ": " + statusLabel, body);
+        sendNow(enqueue(o.getCustomerEmail(), "Order " + o.getNumber() + ": " + statusLabel, body, null));
     }
 
     public void welcome(AppUser u) {
@@ -218,29 +259,7 @@ public class EmailService {
         JavaMailSender sender = mailSender.getIfAvailable();
         if (sender == null) return;
         for (EmailMessage m : emails.findByStatusOrderByCreatedAtAsc("queued")) {
-            try {
-                if (m.getHtmlBody() != null) {
-                    MimeMessage mime = sender.createMimeMessage();
-                    MimeMessageHelper helper = new MimeMessageHelper(mime, true, "UTF-8");
-                    helper.setFrom(from);
-                    helper.setTo(m.getToAddress());
-                    helper.setSubject(m.getSubject());
-                    helper.setText(m.getBody(), m.getHtmlBody());
-                    sender.send(mime);
-                } else {
-                    SimpleMailMessage msg = new SimpleMailMessage();
-                    msg.setFrom(from);
-                    msg.setTo(m.getToAddress());
-                    msg.setSubject(m.getSubject());
-                    msg.setText(m.getBody());
-                    sender.send(msg);
-                }
-                m.setStatus("sent");
-                m.setSentAt(Instant.now());
-            } catch (Exception e) {
-                m.setStatus("failed");
-                m.setError(String.valueOf(e.getMessage()).substring(0, Math.min(290, String.valueOf(e.getMessage()).length())));
-            }
+            deliver(sender, m);
             emails.save(m);
         }
     }
