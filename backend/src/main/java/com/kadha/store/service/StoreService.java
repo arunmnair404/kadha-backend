@@ -136,6 +136,67 @@ public class StoreService {
         return value;
     }
 
+    /** Craft & loom collections the admin can pick for a piece: created collections plus any cluster already in use. */
+    public List<String> collections() {
+        Map<String, String> byKey = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (String n : storedCollections()) byKey.putIfAbsent(n, n);
+        for (Product p : products.findAll()) {
+            String c = p.getCluster() == null ? "" : p.getCluster().trim();
+            if (!c.isEmpty()) byKey.putIfAbsent(c, c);
+        }
+        return new ArrayList<>(byKey.values());
+    }
+
+    private List<String> storedCollections() {
+        return settings.findById("collections")
+                .map(s -> List.of(read(s.getSettingValue(), String[].class)))
+                .orElse(List.of());
+    }
+
+    /** Loom batch codes such as KDH-LMN-2026-01: batches created in the admin plus any code already on a piece. */
+    public List<String> loomBatches() {
+        Map<String, String> byKey = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (String n : storedLoomBatches()) byKey.putIfAbsent(n, n);
+        for (Product p : products.findAll()) {
+            String b = p.getLoomBatch() == null ? "" : p.getLoomBatch().trim();
+            if (!b.isEmpty()) byKey.putIfAbsent(b, b);
+        }
+        return new ArrayList<>(byKey.values());
+    }
+
+    private List<String> storedLoomBatches() {
+        return settings.findById("loomBatches")
+                .map(s -> List.of(read(s.getSettingValue(), String[].class)))
+                .orElse(List.of());
+    }
+
+    @Transactional
+    public List<String> addLoomBatch(String code) {
+        String clean = clip(code == null ? "" : code.trim().toUpperCase(Locale.ROOT).replaceAll("\\s+", ""), 60);
+        if (clean.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "Give the batch a code, e.g. KDH-LMN-2026-01.");
+        if (!clean.matches("[A-Z0-9]+(-[A-Z0-9]+)*")) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Use letters, numbers and dashes only, e.g. KDH-LMN-2026-01.");
+        }
+        if (loomBatches().stream().noneMatch(b -> b.equalsIgnoreCase(clean))) {
+            List<String> next = new ArrayList<>(storedLoomBatches());
+            next.add(clean);
+            put("loomBatches", write(next));
+        }
+        return loomBatches();
+    }
+
+    @Transactional
+    public List<String> addCollection(String name) {
+        String clean = clip(name == null ? "" : name.trim().replaceAll("\\s+", " "), 120);
+        if (clean.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "Give the collection a name.");
+        if (collections().stream().noneMatch(c -> c.equalsIgnoreCase(clean))) {
+            List<String> next = new ArrayList<>(storedCollections());
+            next.add(clean);
+            put("collections", write(next));
+        }
+        return collections();
+    }
+
     public Page getPage(String slug) {
         return settings.findById("page:" + slug).map(s -> read(s.getSettingValue(), Page.class)).orElse(null);
     }
@@ -678,6 +739,8 @@ public class StoreService {
         out.put("staff", listStaff());
         out.put("settings", getSettings());
         out.put("pages", allPages());
+        out.put("collections", collections());
+        out.put("loomBatches", loomBatches());
         List<Map<String, Object>> rs = new ArrayList<>();
         for (Product p : products.findAll()) {
             for (Review r : p.getReviews()) {

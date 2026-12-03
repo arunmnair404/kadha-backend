@@ -128,6 +128,20 @@ public class AdminApi {
         return Map.of("ok", true);
     }
 
+    @PostMapping("/collections")
+    public Map<String, Object> addCollection(@RequestHeader(value = "Authorization", required = false) String auth,
+                                             @RequestBody Map<String, Object> body) {
+        requireAdmin(auth);
+        return Map.of("collections", store.addCollection(String.valueOf(body.getOrDefault("name", ""))));
+    }
+
+    @PostMapping("/loom-batches")
+    public Map<String, Object> addLoomBatch(@RequestHeader(value = "Authorization", required = false) String auth,
+                                            @RequestBody Map<String, Object> body) {
+        requireAdmin(auth);
+        return Map.of("loomBatches", store.addLoomBatch(String.valueOf(body.getOrDefault("code", ""))));
+    }
+
     @PutMapping("/settings")
     public SiteSettings saveSettings(@RequestHeader(value = "Authorization", required = false) String auth,
                                      @RequestBody SiteSettings body) {
