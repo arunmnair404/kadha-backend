@@ -87,7 +87,11 @@ public class EmailService {
         m.setBody(body);
         m.setHtmlBody(html);
         m.setStatus(enabled ? "queued" : "logged");
-        return emails.save(m);
+        EmailMessage saved = emails.save(m);
+        // Send now, during the request. The background timer can't reliably reach the database on Cloud Run,
+        // so anything left in the queue for it may never go out (this is what held back order confirmations).
+        sendNow(saved);
+        return saved;
     }
 
     /**
@@ -175,7 +179,7 @@ public class EmailService {
                 + "Your order " + o.getNumber() + " is now: " + statusLabel + ".\n\n"
                 + storeName;
         String html = EmailTemplates.status(o, statusLabel, storeName, siteUrl, heroImage(o));
-        sendNow(enqueue(o.getCustomerEmail(), "Order " + o.getNumber() + ": " + statusLabel, body, html));
+        enqueue(o.getCustomerEmail(), "Order " + o.getNumber() + ": " + statusLabel, body, html);
     }
 
     public void welcome(AppUser u) {
