@@ -174,7 +174,8 @@ public class EmailService {
         String body = "Hello " + o.getCustomerName() + ",\n\n"
                 + "Your order " + o.getNumber() + " is now: " + statusLabel + ".\n\n"
                 + storeName;
-        sendNow(enqueue(o.getCustomerEmail(), "Order " + o.getNumber() + ": " + statusLabel, body, null));
+        String html = EmailTemplates.status(o, statusLabel, storeName, siteUrl, heroImage(o));
+        sendNow(enqueue(o.getCustomerEmail(), "Order " + o.getNumber() + ": " + statusLabel, body, html));
     }
 
     public void welcome(AppUser u) {

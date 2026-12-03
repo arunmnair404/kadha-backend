@@ -74,6 +74,63 @@ final class EmailTemplates {
         return layout(storeName, siteUrl, inner);
     }
 
+    private static final String[][] PROGRESS = {
+            {"processing", "Preparing"}, {"packed", "Packed"}, {"shipped", "Shipped"},
+            {"in_transit", "In transit"}, {"delivered", "Delivered"}};
+
+    /** Status update, in the same layout as the order email: progress steps, the order and a tracking link. */
+    static String status(StoreOrder o, String statusLabel, String storeName, String siteUrl, String heroUrl) {
+        String current = "dispatched".equals(o.getStatus()) ? "shipped" : o.getStatus();
+        int reached = -1;
+        for (int i = 0; i < PROGRESS.length; i++) {
+            if (PROGRESS[i][0].equals(current)) reached = i;
+        }
+        StringBuilder steps = new StringBuilder();
+        for (int i = 0; i < PROGRESS.length; i++) {
+            boolean done = i <= reached;
+            steps.append("<td align=\"center\" valign=\"top\" style=\"padding:0 2px;\">")
+                    .append("<div style=\"width:14px;height:14px;margin:0 auto;border-radius:50%;background:")
+                    .append(done ? PRIMARY : LINE).append(";\"></div>")
+                    .append("<div style=\"margin-top:8px;font-size:11px;line-height:14px;color:")
+                    .append(done ? INK : MUTED).append(";").append(CAPS).append("\">").append(PROGRESS[i][1]).append("</div></td>");
+        }
+        String progress = "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-top:20px;\"><tr>"
+                + steps + "</tr></table>";
+
+        StringBuilder items = new StringBuilder();
+        o.getLines().forEach(l -> items
+                .append("<tr><td style=\"padding:8px 0;font-size:14px;color:").append(INK).append(";\">")
+                .append(esc(l.getName())).append(" <span style=\"color:").append(MUTED).append(";\">× ").append(l.getQty()).append("</span>")
+                .append("</td><td align=\"right\" style=\"padding:8px 0;font-size:14px;color:").append(INK)
+                .append(";white-space:nowrap;\">").append(EmailService.rupees(l.getPrice() * l.getQty())).append("</td></tr>"));
+
+        String hero = heroUrl == null ? ""
+                : "<div style=\"margin-bottom:24px;border-radius:8px;overflow:hidden;background:" + BG + ";\">"
+                + "<img src=\"" + esc(heroUrl) + "\" alt=\"" + esc(o.getLines().get(0).getName())
+                + "\" width=\"556\" style=\"display:block;width:100%;max-width:556px;height:auto;border:0;\"></div>";
+        String inner =
+                hero
+                + "<div style=\"text-align:center;padding-top:8px;\">"
+                + "<div style=\"display:inline-block;padding:6px 14px;border-radius:999px;background:" + BG + ";color:" + PRIMARY + ";" + CAPS + "\">Order update</div>"
+                + "<h1 style=\"margin:16px 0 0;font-family:" + SERIF + ";font-size:28px;line-height:36px;font-weight:400;color:" + PRIMARY + ";\">Your order is " + esc(statusLabel.toLowerCase()) + "</h1>"
+                + "</div>"
+                + "<div style=\"margin-top:24px;padding:14px 20px;background:" + BG + ";border-radius:8px;text-align:center;color:" + GOLD + ";" + CAPS + "\">Order number: " + esc(o.getNumber()) + "</div>"
+                + (reached >= 0 ? progress : "")
+                + "<div style=\"margin-top:24px;padding:24px;background:" + PAPER + ";border-radius:8px;\">"
+                + "<div style=\"color:" + GOLD + ";" + CAPS + "\">Your pieces</div>"
+                + "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-top:12px;border-top:1px solid " + LINE + ";\">" + items + "</table>"
+                + "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-top:12px;border-top:1px solid " + LINE + ";\"><tr>"
+                + "<td style=\"padding-top:12px;color:" + INK + ";" + CAPS + "\">Total</td>"
+                + "<td align=\"right\" style=\"padding-top:12px;font-family:" + SERIF + ";font-size:20px;color:" + PRIMARY + ";\">" + EmailService.rupees(o.getTotal()) + "</td>"
+                + "</tr></table>"
+                + "</div>"
+                + "<div style=\"margin-top:28px;text-align:center;font-size:14px;line-height:22px;color:" + MUTED + ";\">"
+                + "You can follow your order any time with the order number and this email address on our tracking page.</div>"
+                + button(siteUrl + "/track", "Track your order")
+                + signoff(siteUrl);
+        return layout(storeName, siteUrl, inner);
+    }
+
     static String welcome(AppUser u, String storeName, String siteUrl) {
         String inner =
                 "<div style=\"text-align:center;padding-top:8px;\">"
