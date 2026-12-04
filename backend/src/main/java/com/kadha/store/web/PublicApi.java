@@ -35,10 +35,6 @@ public class PublicApi {
         return store.productDetail(id);
     }
 
-    @PostMapping("/products/{id}/reviews")
-    public ResponseEntity<Object> review(@PathVariable String id, @RequestBody Map<String, Object> body) {
-        return ResponseEntity201.created(store.submitReview(id, body));
-    }
 
     // ----- accounts -----
 
@@ -80,6 +76,13 @@ public class PublicApi {
         List<Map<String, Object>> items = body.get("items") instanceof List<?> l ? (List<Map<String, Object>>) l : List.of();
         store.saveBag(u, items);
         return Map.of("ok", true);
+    }
+
+    /** A signed-in customer reviews a piece from one of their delivered orders. */
+    @PostMapping("/me/reviews")
+    public Map<String, Object> customerReview(@RequestHeader(value = "Authorization", required = false) String auth,
+                                              @RequestBody Map<String, Object> body) {
+        return store.submitCustomerReview(signedIn(auth), body);
     }
 
     @GetMapping("/me/orders")

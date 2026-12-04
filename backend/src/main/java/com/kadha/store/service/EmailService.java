@@ -182,6 +182,17 @@ public class EmailService {
         enqueue(o.getCustomerEmail(), "Order " + o.getNumber() + ": " + statusLabel, body, html);
     }
 
+    /** Sent once an order is marked delivered: asks the customer to review the pieces from their account. */
+    public void reviewRequest(StoreOrder o) {
+        String items = o.getLines().stream().map(l -> l.getName()).collect(java.util.stream.Collectors.joining(", "));
+        String body = "Hello " + o.getCustomerName() + ",\n\n"
+                + "Your order " + o.getNumber() + " has been delivered. We hope you love " + items + ".\n\n"
+                + "Would you share a few words about it? Reviews appear on the product page once they have been checked.\n\n"
+                + "Write your review from your account: " + siteUrl + "/account\n\n"
+                + storeName;
+        enqueue(o.getCustomerEmail(), "How was your order " + o.getNumber() + "?", body);
+    }
+
     public void welcome(AppUser u) {
         String body = "Hello " + u.getName() + ",\n\n"
                 + "Welcome to " + storeName + ". Your account is ready.\n\n"

@@ -279,27 +279,6 @@ public class StoreService {
         return m;
     }
 
-    @Transactional
-    public Map<String, Object> submitReview(String productId, Map<String, Object> body) {
-        Product p = products.findById(productId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Not found"));
-        int rating = Math.min(5, Math.max(1, intOf(body.get("rating"), 0)));
-        String name = clip(body.get("name"), 80);
-        String text = clip(body.get("text"), 1000);
-        if (name.isEmpty() || text.isEmpty() || rating == 0) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Name, rating and review are required.");
-        }
-        Review r = new Review();
-        r.setId(randomHex(8));
-        r.setProduct(p);
-        r.setName(name);
-        r.setRating(rating);
-        r.setText(text);
-        r.setPhoto(clip(body.get("photo"), 300));
-        r.setApproved(false);
-        reviews.save(r);
-        return Map.of("ok", true, "message", "Thank you. Your review will appear once it has been checked.");
-    }
-
     // ---------- accounts ----------
 
     @Transactional
@@ -411,7 +390,61 @@ public class StoreService {
     }
 
     public List<Map<String, Object>> ordersFor(String userId) {
-        return orders.findByUserIdOrderByCreatedAtDesc(userId).stream().map(this::orderView).toList();
+        Set<String> reviewed = new HashSet<>();
+        for (Review r : reviews.findByUserId(userId)) {
+            reviewed.add(r.getOrderNumber() + "|" + r.getProductId());
+        }
+        return orders.findByUserIdOrderByCreatedAtDesc(userId).stream().map(o -> {
+            Map<String, Object> m = new LinkedHashMap<>(orderView(o));
+            // Each line says whether this customer has already reviewed that piece from this order.
+            m.put("lines", o.getLines().stream().map(l -> {
+                Map<String, Object> x = new LinkedHashMap<>();
+                x.put("id", l.getProductId());
+                x.put("name", l.getName());
+                x.put("price", l.getPrice());
+                x.put("qty", l.getQty());
+                x.put("reviewed", reviewed.contains(o.getNumber() + "|" + l.getProductId()));
+                return x;
+            }).toList());
+            return m;
+        }).toList();
+    }
+
+    /** A customer reviews a piece from one of their delivered orders. The review waits for admin approval. */
+    @Transactional
+    public Map<String, Object> submitCustomerReview(AppUser u, Map<String, Object> body) {
+        String number = clip(body.get("orderNumber"), 20);
+        String productId = clip(body.get("productId"), 40);
+        String text = clip(body.get("text"), 1000);
+        int rating = intOf(body.get("rating"), 0);
+        StoreOrder o = orders.findByNumber(number)
+                .filter(x -> u.getId().equals(x.getUserId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Order not found."));
+        if (!"delivered".equals(o.getStatus())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "You can review a piece once your order has been delivered.");
+        }
+        if (o.getLines().stream().noneMatch(l -> productId.equals(l.getProductId()))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "This piece is not in that order.");
+        }
+        if (rating < 1 || rating > 5 || text.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Please choose a rating and write a few words.");
+        }
+        if (reviews.existsByOrderNumberAndProductId(number, productId)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "You have already reviewed this piece.");
+        }
+        Product p = products.findById(productId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Not found"));
+        Review r = new Review();
+        r.setId(randomHex(8));
+        r.setProduct(p);
+        r.setProductId(productId);
+        r.setOrderNumber(number);
+        r.setUserId(u.getId());
+        r.setName(clip(u.getName(), 80));
+        r.setRating(rating);
+        r.setText(text);
+        r.setApproved(false);
+        reviews.save(r);
+        return Map.of("ok", true, "message", "Thank you. Your review will appear on the product page once it has been checked.");
     }
 
     // ---------- delivery and coupons ----------
@@ -800,6 +833,7 @@ public class StoreService {
             o.getTimeline().add(new OrderEvent(o, status));
             orders.save(o);
             mailer.statusUpdate(o, STATUS_LABEL.getOrDefault(status, status));
+            if ("delivered".equals(status)) mailer.reviewRequest(o);
         }
         return orderView(o);
     }
