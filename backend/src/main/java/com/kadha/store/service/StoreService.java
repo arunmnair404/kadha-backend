@@ -264,6 +264,11 @@ public class StoreService {
         m.put("image", p.getImage());
         m.put("photos", new ArrayList<>(p.getPhotos()));
         m.put("video", p.getVideo());
+        // Every piece starts at 5 stars; once customers' reviews are approved, the average takes over.
+        List<Review> approved = p.getReviews().stream().filter(Review::isApproved).toList();
+        double avg = approved.stream().mapToInt(Review::getRating).average().orElse(5);
+        m.put("rating", Math.round(avg * 10) / 10.0);
+        m.put("reviewCount", approved.size());
         return m;
     }
 
