@@ -33,17 +33,14 @@ public class Review {
     private String orderNumber;
 
     @Column(length = 40)
-    private String productId;
-
-    @Column(length = 40)
     private String userId;
 
     private Instant createdAt = Instant.now();
 
     public String getOrderNumber() { return orderNumber; }
     public void setOrderNumber(String orderNumber) { this.orderNumber = orderNumber; }
-    public String getProductId() { return productId; }
-    public void setProductId(String productId) { this.productId = productId; }
+    /** The product's id, read through the product relation (the same database column). */
+    public String getProductId() { return product == null ? null : product.getId(); }
     public String getUserId() { return userId; }
     public void setUserId(String userId) { this.userId = userId; }
 

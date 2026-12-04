@@ -434,14 +434,13 @@ public class StoreService {
         if (rating < 1 || rating > 5 || text.isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Please choose a rating and write a few words.");
         }
-        if (reviews.existsByOrderNumberAndProductId(number, productId)) {
+        if (reviews.existsByOrderNumberAndProduct_Id(number, productId)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "You have already reviewed this piece.");
         }
         Product p = products.findById(productId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Not found"));
         Review r = new Review();
         r.setId(randomHex(8));
         r.setProduct(p);
-        r.setProductId(productId);
         r.setOrderNumber(number);
         r.setUserId(u.getId());
         r.setName(clip(u.getName(), 80));
