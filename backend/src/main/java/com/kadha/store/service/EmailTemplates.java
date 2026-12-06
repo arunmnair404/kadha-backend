@@ -66,7 +66,7 @@ final class EmailTemplates {
                 + "</tr></table>"
                 + "</div>"
                 + "<div style=\"margin-top:24px;padding:18px 20px;background:" + BG + ";border-radius:8px;font-size:14px;line-height:22px;color:" + MUTED + ";\">"
-                + "Payment is on hold. Our team will contact you to complete payment before dispatch.</div>"
+                + EmailService.paymentLine(o) + "</div>"
                 + "<div style=\"margin-top:28px;text-align:center;font-size:14px;line-height:22px;color:" + MUTED + ";\">"
                 + "You can follow your order with the order number and this email address on our tracking page.</div>"
                 + button(siteUrl + "/track", "Track your order")

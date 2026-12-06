@@ -155,11 +155,18 @@ public class EmailService {
                 + (o.getGiftWrap() > 0 ? "\nGift wrap: " + rupees(o.getGiftWrap()) : "")
                 + "\nDelivery: " + (o.getDelivery() > 0 ? rupees(o.getDelivery()) : "no charge")
                 + "\nTotal: " + rupees(o.getTotal()) + "\n\n"
-                + "Payment is on hold. Our team will contact you to complete payment before dispatch.\n\n"
+                + paymentLine(o) + "\n\n"
                 + "You can follow your order with the order number and this email address on our tracking page.\n\n"
                 + storeName;
         enqueue(o.getCustomerEmail(), "Order " + o.getNumber() + " received", body,
                 EmailTemplates.order(o, storeName, siteUrl, heroImage(o)));
+    }
+
+    /** What the customer is told about payment: on hold until a payment id is recorded, received after. */
+    static String paymentLine(StoreOrder o) {
+        return o.getPaymentId() == null || o.getPaymentId().isEmpty()
+                ? "Payment is on hold. Our team will contact you to complete payment before dispatch."
+                : "Payment received. Thank you. We are preparing your order for dispatch.";
     }
 
     /** Full address of the first item's photo, or null if it has none. */
