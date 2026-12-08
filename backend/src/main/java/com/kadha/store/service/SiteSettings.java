@@ -26,7 +26,7 @@ public record SiteSettings(
                          String loomLabel, String loomLink) {
         public static TopBar defaults() {
             return new TopBar("INR (₹)", "+91 (0) 80 4920 1888", "Bespoke Drapery Studio",
-                    "Complimentary Pan-India shipping on all handcrafted weaves | World-wide delivery available",
+                    "FREE SHIPPING ACROSS INDIA · DELIVERED IN 7 DAYS",
                     "Loom Visits", "#");
         }
     }
@@ -36,7 +36,7 @@ public record SiteSettings(
                 new Sale("", ""),
                 0,
                 Map.of(),
-                List.of(new DeliveryZone("", "All India", "To be confirmed", 0)),
+                List.of(new DeliveryZone("", "All India", "7 days", 0)),
                 TopBar.defaults());
     }
 }

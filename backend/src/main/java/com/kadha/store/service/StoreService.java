@@ -300,6 +300,7 @@ public class StoreService {
         m.put("image", p.getImage());
         m.put("photos", new ArrayList<>(p.getPhotos()));
         m.put("video", p.getVideo());
+        m.put("createdAt", p.getCreatedAt() == null ? "" : p.getCreatedAt().toString());
         // Every piece starts at 5 stars; once customers' reviews are approved, the average takes over.
         List<Review> approved = p.getReviews().stream().filter(Review::isApproved).toList();
         double avg = approved.stream().mapToInt(Review::getRating).average().orElse(5);
@@ -836,7 +837,10 @@ public class StoreService {
         if (name.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "Name is required.");
         Product p = "new".equals(id) ? new Product() : products.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Not found"));
-        if ("new".equals(id)) p.setId("kd-" + randomHex(3));
+        if ("new".equals(id)) {
+            p.setId("kd-" + randomHex(3));
+            p.setCreatedAt(java.time.Instant.now());
+        }
         p.setName(name);
         p.setCategory(clip(body.get("category"), 20).isEmpty() ? "silk" : clip(body.get("category"), 20));
         p.setPrice(Math.max(0, intOf(body.get("price"), 0)));

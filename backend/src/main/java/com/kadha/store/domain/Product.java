@@ -1,6 +1,7 @@
 package com.kadha.store.domain;
 
 import jakarta.persistence.*;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -61,6 +62,12 @@ public class Product {
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("createdAt ASC")
     private List<Review> reviews = new ArrayList<>();
+
+    // When the piece was added. Null for pieces added before this field existed.
+    private Instant createdAt;
+
+    public Instant getCreatedAt() { return createdAt; }
+    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
