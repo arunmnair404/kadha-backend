@@ -23,6 +23,7 @@ public class DataSeeder implements CommandLineRunner {
     @Override
     public void run(String... args) {
         store.seedOwner(adminPassword);
+        store.seedCategories();
         if (!store.hasSettings()) store.saveDefaults();
         if (!store.hasProducts()) store.seedProducts(store.readSeed(seedFile));
     }

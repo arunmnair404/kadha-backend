@@ -41,6 +41,12 @@ public class StoreService {
     private final TokenRepository tokens;
     private final OrderRepository orders;
     private final SettingRepository settings;
+    private final CategoryRepository categoryRows;
+
+    /** Categories the store starts with. Only used when the categories table is empty. */
+    private static final List<String> DEFAULT_CATEGORIES = List.of(
+            "silk", "linen", "cotton", "organza", "tissue silk", "semi silk", "semi cotton", "tussar",
+            "kanchi cotton", "chanderi", "jamdani", "banarasi", "georgette");
     private final ObjectMapper json;
     private final String adminPassword;
     private final EmailService mailer;
@@ -65,7 +71,8 @@ public class StoreService {
                         ObjectMapper json, @Value("${kadha.admin-password}") String adminPassword,
                         EmailService mailer, AdminUserRepository admins,
                         @Value("${kadha.idle-timeout-minutes:30}") long idleTimeoutMinutes,
-                        RazorpayClient razorpay) {
+                        RazorpayClient razorpay, CategoryRepository categoryRows) {
+        this.categoryRows = categoryRows;
         this.IDLE_TIMEOUT = Duration.ofMinutes(idleTimeoutMinutes);
         this.razorpay = razorpay;
         this.mailer = mailer;
@@ -151,6 +158,35 @@ public class StoreService {
         return settings.findById("collections")
                 .map(s -> List.of(read(s.getSettingValue(), String[].class)))
                 .orElse(List.of());
+    }
+
+    /** Fabric categories: the categories table plus any category already on a piece, without repeats. */
+    public List<String> categories() {
+        Map<String, String> byKey = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (Category c : categoryRows.findAllByOrderByNameAsc()) byKey.putIfAbsent(c.getName(), c.getName());
+        for (Product p : products.findAll()) {
+            String c = p.getCategory() == null ? "" : p.getCategory().trim();
+            if (!c.isEmpty()) byKey.putIfAbsent(c, c);
+        }
+        return new ArrayList<>(byKey.values());
+    }
+
+    /** Fills the categories table with the starting list, once, on first run. */
+    @Transactional
+    public void seedCategories() {
+        if (categoryRows.count() > 0) return;
+        for (String name : DEFAULT_CATEGORIES) categoryRows.save(new Category(randomHex(8), name));
+    }
+
+    @Transactional
+    public List<String> addCategory(String name) {
+        String clean = clip(name == null ? "" : name.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT), 60);
+        if (clean.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "Give the category a name, e.g. semi cotton.");
+        if (categories().stream().anyMatch(c -> c.equalsIgnoreCase(clean))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "That category already exists.");
+        }
+        categoryRows.save(new Category(randomHex(8), clean));
+        return categories();
     }
 
     /** Loom batch codes such as KDH-LMN-2026-01: batches created in the admin plus any code already on a piece. */
@@ -778,6 +814,7 @@ public class StoreService {
         out.put("pages", allPages());
         out.put("collections", collections());
         out.put("loomBatches", loomBatches());
+        out.put("categories", categories());
         List<Map<String, Object>> rs = new ArrayList<>();
         for (Product p : products.findAll()) {
             for (Review r : p.getReviews()) {

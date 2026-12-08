@@ -128,6 +128,13 @@ public class AdminApi {
         return Map.of("ok", true);
     }
 
+    @PostMapping("/categories")
+    public Map<String, Object> addCategory(@RequestHeader(value = "Authorization", required = false) String auth,
+                                           @RequestBody Map<String, Object> body) {
+        requireAdmin(auth);
+        return Map.of("categories", store.addCategory(String.valueOf(body.getOrDefault("name", ""))));
+    }
+
     @PostMapping("/collections")
     public Map<String, Object> addCollection(@RequestHeader(value = "Authorization", required = false) String auth,
                                              @RequestBody Map<String, Object> body) {
