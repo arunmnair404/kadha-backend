@@ -48,6 +48,12 @@ public class StoreOrder {
     @Column(length = 64)
     private String paymentId;
 
+    // Courier shipment details, added by staff when the parcel is sent.
+    @Column(length = 60)
+    private String trackingNumber;
+    @Column(length = 40)
+    private String courier;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @OrderBy("id ASC")
     private List<OrderLine> lines = new ArrayList<>();
@@ -90,6 +96,10 @@ public class StoreOrder {
     public void setRazorpayOrderId(String v) { this.razorpayOrderId = v; }
     public String getPaymentId() { return paymentId; }
     public void setPaymentId(String v) { this.paymentId = v; }
+    public String getTrackingNumber() { return trackingNumber; }
+    public void setTrackingNumber(String v) { this.trackingNumber = v; }
+    public String getCourier() { return courier; }
+    public void setCourier(String v) { this.courier = v; }
     public List<OrderLine> getLines() { return lines; }
     public void setLines(List<OrderLine> lines) { this.lines = lines; }
     public List<OrderEvent> getTimeline() { return timeline; }

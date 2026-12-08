@@ -109,7 +109,11 @@ public class AdminApi {
     public Map<String, Object> setStatus(@RequestHeader(value = "Authorization", required = false) String auth,
                                          @PathVariable String number, @RequestBody Map<String, Object> body) {
         requireAdmin(auth);
-        return store.setOrderStatus(number, String.valueOf(body.getOrDefault("status", "")));
+        Object tracking = body.get("trackingNumber");
+        Object courier = body.get("courier");
+        return store.setOrderStatus(number, String.valueOf(body.getOrDefault("status", "")),
+                tracking == null ? null : String.valueOf(tracking),
+                courier == null ? null : String.valueOf(courier));
     }
 
     @PutMapping("/reviews/{id}/x")

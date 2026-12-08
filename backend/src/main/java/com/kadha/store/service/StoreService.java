@@ -686,6 +686,8 @@ public class StoreService {
         m.put("total", o.getTotal());
         m.put("paymentId", o.getPaymentId() == null ? "" : o.getPaymentId());
         m.put("razorpayOrderId", o.getRazorpayOrderId() == null ? "" : o.getRazorpayOrderId());
+        m.put("trackingNumber", o.getTrackingNumber() == null ? "" : o.getTrackingNumber());
+        m.put("courier", o.getCourier() == null ? "" : o.getCourier());
         m.put("customer", Map.of(
                 "name", o.getCustomerName(), "email", o.getCustomerEmail(), "phone", o.getCustomerPhone(),
                 "line", o.getCustomerLine(), "pin", o.getCustomerPin()));
@@ -865,16 +867,30 @@ public class StoreService {
         products.deleteById(id);
     }
 
+    /**
+     * Updates an order's status and, when given, its courier details. A null tracking number leaves the
+     * current one unchanged; an empty string clears it. The courier defaults to India Post when a number is set.
+     */
     @Transactional
-    public Map<String, Object> setOrderStatus(String number, String status) {
+    public Map<String, Object> setOrderStatus(String number, String status, String trackingNumber, String courier) {
         StoreOrder o = orders.findByNumber(number).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Not found"));
         if (!Arrays.asList(STATUSES).contains(status)) throw new ApiException(HttpStatus.BAD_REQUEST, "Unknown status.");
+        if (trackingNumber != null) {
+            String tn = trackingNumber.trim();
+            if (tn.length() > 60) throw new ApiException(HttpStatus.BAD_REQUEST, "Tracking number is too long.");
+            String c = courier == null ? "" : courier.trim();
+            if (c.length() > 40) throw new ApiException(HttpStatus.BAD_REQUEST, "Courier name is too long.");
+            o.setTrackingNumber(tn.isEmpty() ? null : tn);
+            o.setCourier(tn.isEmpty() ? null : (c.isEmpty() ? "India Post" : c));
+        }
         if (!status.equals(o.getStatus())) {
             o.setStatus(status);
             o.getTimeline().add(new OrderEvent(o, status));
             orders.save(o);
             mailer.statusUpdate(o, STATUS_LABEL.getOrDefault(status, status));
             if ("delivered".equals(status)) mailer.reviewRequest(o);
+        } else {
+            orders.save(o);
         }
         return orderView(o);
     }

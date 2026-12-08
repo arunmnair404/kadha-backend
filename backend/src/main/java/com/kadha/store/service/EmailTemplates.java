@@ -115,6 +115,10 @@ final class EmailTemplates {
                 + "<h1 style=\"margin:16px 0 0;font-family:" + SERIF + ";font-size:28px;line-height:36px;font-weight:400;color:" + PRIMARY + ";\">Your order is " + esc(statusLabel.toLowerCase()) + "</h1>"
                 + "</div>"
                 + "<div style=\"margin-top:24px;padding:14px 20px;background:" + BG + ";border-radius:8px;text-align:center;color:" + GOLD + ";" + CAPS + "\">Order number: " + esc(o.getNumber()) + "</div>"
+                + (o.getTrackingNumber() == null || o.getTrackingNumber().isBlank() ? ""
+                : "<div style=\"margin-top:12px;padding:14px 20px;background:" + PAPER + ";border-radius:8px;text-align:center;font-size:14px;line-height:22px;color:" + INK + ";\">"
+                + "Shipped with " + esc(o.getCourier() == null || o.getCourier().isBlank() ? "India Post" : o.getCourier())
+                + ". Tracking number: <strong>" + esc(o.getTrackingNumber()) + "</strong></div>")
                 + (reached >= 0 ? progress : "")
                 + "<div style=\"margin-top:24px;padding:24px;background:" + PAPER + ";border-radius:8px;\">"
                 + "<div style=\"color:" + GOLD + ";" + CAPS + "\">Your pieces</div>"
