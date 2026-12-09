@@ -3,6 +3,7 @@ package com.kadha.store.web;
 import com.kadha.store.domain.StoredImage;
 import com.kadha.store.repo.ImageRepository;
 import com.kadha.store.service.ApiException;
+import com.kadha.store.service.ImageOptimizer;
 import com.kadha.store.service.StoreService;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -47,13 +48,41 @@ public class UploadApi {
         if (file.isEmpty() || file.getSize() > MAX_BYTES) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "The image must be under 5 MB.");
         }
+        ImageOptimizer.Result converted = ImageOptimizer.toWebP(file.getBytes(), type);
         StoredImage img = new StoredImage();
         img.setId(randomId());
-        img.setContentType(type);
-        img.setData(file.getBytes());
+        img.setContentType(converted.contentType());
+        img.setData(converted.data());
         img.setCreatedAt(Instant.now());
         images.save(img);
         return Map.of("url", "/api/uploads/" + img.getId());
+    }
+
+    /** One-off: converts photos uploaded before WebP was introduced. Keeps their URLs unchanged. */
+    @PostMapping("/admin/uploads/convert-existing")
+    public Map<String, Object> convertExisting(@RequestHeader(value = "Authorization", required = false) String auth) {
+        if (!store.isAdmin(Auth.token(auth))) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Sign in to the admin panel first.");
+        }
+        int converted = 0;
+        int skipped = 0;
+        for (StoredImage img : images.findAll()) {
+            String type = img.getContentType();
+            if (!"image/jpeg".equals(type) && !"image/png".equals(type)) {
+                skipped++;
+                continue;
+            }
+            ImageOptimizer.Result r = ImageOptimizer.toWebP(img.getData(), type);
+            if ("image/webp".equals(r.contentType())) {
+                img.setData(r.data());
+                img.setContentType(r.contentType());
+                images.save(img);
+                converted++;
+            } else {
+                skipped++;
+            }
+        }
+        return Map.of("converted", converted, "skipped", skipped);
     }
 
     @GetMapping("/uploads/{id}")
