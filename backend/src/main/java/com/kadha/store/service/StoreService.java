@@ -325,6 +325,7 @@ public class StoreService {
         m.put("video", p.getVideo());
         m.put("createdAt", p.getCreatedAt() == null ? "" : p.getCreatedAt().toString());
         m.put("featured", p.isFeatured());
+        m.put("popularityScore", p.getPopularityScore());
         m.put("soldOutAt", p.getSoldOutAt() == null ? "" : p.getSoldOutAt().toString());
         // Every piece starts at 5 stars; once customers' reviews are approved, the average takes over.
         List<Review> approved = p.getReviews().stream().filter(Review::isApproved).toList();
