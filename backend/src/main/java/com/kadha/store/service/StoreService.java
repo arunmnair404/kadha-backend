@@ -325,6 +325,7 @@ public class StoreService {
         m.put("video", p.getVideo());
         m.put("createdAt", p.getCreatedAt() == null ? "" : p.getCreatedAt().toString());
         m.put("featured", p.isFeatured());
+        m.put("bestseller", p.isBestseller());
         m.put("popularityScore", p.getPopularityScore());
         m.put("featuredOrder", p.getFeaturedOrder());
         m.put("soldOutAt", p.getSoldOutAt() == null ? "" : p.getSoldOutAt().toString());
@@ -876,6 +877,7 @@ public class StoreService {
         p.setStock(newStock);
         p.setSoldOutAt(newStock > 0 ? null : (p.getSoldOutAt() == null ? Instant.now() : p.getSoldOutAt()));
         p.setFeatured(boolOf(body.get("featured")));
+        p.setBestseller(boolOf(body.get("bestseller")));
         Object order = body.get("featuredOrder");
         p.setFeaturedOrder(order == null || String.valueOf(order).trim().isEmpty() ? null : intOf(order, 0));
         p.setFabric(clip(body.get("fabric"), 80));

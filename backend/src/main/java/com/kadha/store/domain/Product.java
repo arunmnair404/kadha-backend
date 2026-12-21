@@ -63,6 +63,9 @@ public class Product {
     // Wrapper types so existing rows migrate cleanly (a NOT NULL column cannot be added to a filled table).
     private Boolean featured;
 
+    // Hand-picked Bestseller tag, set in the admin. Not calculated automatically.
+    private Boolean bestseller;
+
     // Position in "The Edit" on the homepage (lowest first). Empty means not ordered.
     private Integer featuredOrder;
 
@@ -120,6 +123,9 @@ public class Product {
     public void setPhotos(List<String> photos) { this.photos = photos; }
     public List<Review> getReviews() { return reviews; }
     public void setReviews(List<Review> reviews) { this.reviews = reviews; }
+
+    public boolean isBestseller() { return Boolean.TRUE.equals(bestseller); }
+    public void setBestseller(boolean bestseller) { this.bestseller = bestseller; }
 
     public boolean isFeatured() { return Boolean.TRUE.equals(featured); }
     public void setFeatured(boolean featured) { this.featured = featured; }
