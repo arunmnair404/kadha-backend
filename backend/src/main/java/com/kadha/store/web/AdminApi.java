@@ -105,6 +105,13 @@ public class AdminApi {
         return Map.of("ok", true);
     }
 
+    @PutMapping("/orders/{number}/unable-to-source")
+    public Map<String, Object> unableToSource(@RequestHeader(value = "Authorization", required = false) String auth,
+                                              @PathVariable String number) {
+        requireAdmin(auth);
+        return store.unableToSource(number);
+    }
+
     @PutMapping("/orders/{number}")
     public Map<String, Object> setStatus(@RequestHeader(value = "Authorization", required = false) String auth,
                                          @PathVariable String number, @RequestBody Map<String, Object> body) {

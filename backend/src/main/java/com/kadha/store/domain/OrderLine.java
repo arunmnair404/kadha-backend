@@ -23,6 +23,9 @@ public class OrderLine {
     private int price;
     private int qty;
 
+    // Pre-order line: the piece is not in stock and is sourced after the order is placed. Null on older rows.
+    private Boolean preorder;
+
     public OrderLine() {}
     public OrderLine(StoreOrder order, String productId, String name, int price, int qty) {
         this.order = order;
@@ -38,4 +41,6 @@ public class OrderLine {
     public String getName() { return name; }
     public int getPrice() { return price; }
     public int getQty() { return qty; }
+    public boolean isPreorder() { return Boolean.TRUE.equals(preorder); }
+    public void setPreorder(boolean v) { this.preorder = v; }
 }

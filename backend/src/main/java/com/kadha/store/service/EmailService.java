@@ -143,11 +143,24 @@ public class EmailService {
 
     // ---------- messages ----------
 
+    /** Opening lines for a pre-order confirmation: names the pieces and the expected dispatch date. */
+    private String preorderOpening(StoreOrder o) {
+        String names = o.getLines().stream().filter(l -> l.isPreorder()).map(l -> l.getName())
+                .collect(java.util.stream.Collectors.joining(", "));
+        String date = o.getExpectedDispatch() == null ? "to be confirmed"
+                : o.getExpectedDispatch().format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale.ENGLISH));
+        return "Thank you for your pre-order of " + names + ". We've placed it with our weavers. Expected dispatch: "
+                + date + ". We'll update you at every step.\n\n";
+    }
+
     public void orderConfirmation(StoreOrder o) {
         StringBuilder items = new StringBuilder();
         o.getLines().forEach(l -> items.append("  ").append(l.getName()).append(" × ").append(l.getQty())
                 .append("  ").append(rupees(l.getPrice() * l.getQty())).append("\n"));
-        String body = "Thank you for your order at " + storeName + ".\n\n"
+        String opening = o.isPreorder()
+                ? preorderOpening(o)
+                : "Thank you for your order at " + storeName + ".\n\n";
+        String body = opening
                 + "Order number: " + o.getNumber() + "\n\n"
                 + items
                 + "\nSubtotal: " + rupees(o.getSubtotal())

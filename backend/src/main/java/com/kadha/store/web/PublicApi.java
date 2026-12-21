@@ -107,6 +107,12 @@ public class PublicApi {
         return store.ordersFor(signedIn(auth).getId());
     }
 
+    @PostMapping("/me/orders/{number}/cancel")
+    public Map<String, Object> cancelPreorder(@RequestHeader(value = "Authorization", required = false) String auth,
+                                              @PathVariable String number) {
+        return store.cancelPreorder(signedIn(auth), number);
+    }
+
     private AppUser signedIn(String auth) {
         AppUser u = store.userForToken(Auth.token(auth));
         if (u == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "Not signed in.");

@@ -42,6 +42,12 @@ public class StoreOrder {
 
     private Instant createdAt = Instant.now();
 
+    // STANDARD or PREORDER. Null on older orders, which are standard.
+    @Column(length = 20)
+    private String orderType;
+    // Expected dispatch date for a pre-order (order date + lead days).
+    private java.time.LocalDate expectedDispatch;
+
     // Razorpay ids: the payment order created for this order, and the payment once it is verified.
     @Column(length = 64)
     private String razorpayOrderId;
@@ -90,6 +96,11 @@ public class StoreOrder {
     public void setCustomerLine(String v) { this.customerLine = v; }
     public String getCustomerPin() { return customerPin; }
     public void setCustomerPin(String v) { this.customerPin = v; }
+    public String getOrderType() { return orderType == null ? "STANDARD" : orderType; }
+    public void setOrderType(String v) { this.orderType = v; }
+    public boolean isPreorder() { return "PREORDER".equals(orderType); }
+    public java.time.LocalDate getExpectedDispatch() { return expectedDispatch; }
+    public void setExpectedDispatch(java.time.LocalDate v) { this.expectedDispatch = v; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public String getRazorpayOrderId() { return razorpayOrderId; }

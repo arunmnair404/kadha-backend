@@ -66,6 +66,10 @@ public class Product {
     // Hand-picked Bestseller tag, set in the admin. Not calculated automatically.
     private Boolean bestseller;
 
+    // Pre-orders for a sold-out piece that can be re-sourced. Lead days default to 12 when empty.
+    private Boolean preorderEnabled;
+    private Integer preorderLeadDays;
+
     // Position in "The Edit" on the homepage (lowest first). Empty means not ordered.
     private Integer featuredOrder;
 
@@ -123,6 +127,11 @@ public class Product {
     public void setPhotos(List<String> photos) { this.photos = photos; }
     public List<Review> getReviews() { return reviews; }
     public void setReviews(List<Review> reviews) { this.reviews = reviews; }
+
+    public boolean isPreorderEnabled() { return Boolean.TRUE.equals(preorderEnabled); }
+    public void setPreorderEnabled(boolean v) { this.preorderEnabled = v; }
+    public int getPreorderLeadDays() { return preorderLeadDays == null ? 12 : preorderLeadDays; }
+    public void setPreorderLeadDays(Integer v) { this.preorderLeadDays = v; }
 
     public boolean isBestseller() { return Boolean.TRUE.equals(bestseller); }
     public void setBestseller(boolean bestseller) { this.bestseller = bestseller; }

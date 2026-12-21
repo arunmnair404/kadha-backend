@@ -16,6 +16,8 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -24,16 +26,21 @@ import java.util.stream.Collectors;
 public class StoreService {
 
     /** Order statuses in delivery order. "dispatched" is kept only so orders saved before shipping steps existed still load. */
-    private static final String[] STATUSES = {"awaiting_payment", "processing", "packed", "shipped", "in_transit", "delivered", "cancelled", "dispatched"};
-    private static final Map<String, String> STATUS_LABEL = Map.of(
-            "awaiting_payment", "Order placed, payment on hold",
-            "processing", "Being prepared by our artisans",
-            "packed", "Packed and ready to ship",
-            "shipped", "Shipped",
-            "in_transit", "In transit",
-            "dispatched", "Shipped",
-            "delivered", "Delivered",
-            "cancelled", "Cancelled");
+    private static final String[] STATUSES = {"awaiting_payment", "processing", "packed", "shipped", "in_transit", "delivered", "cancelled", "dispatched",
+            "preorder_placed", "sourcing", "received", "cancelled_refunded"};
+    private static final Map<String, String> STATUS_LABEL = Map.ofEntries(
+            Map.entry("awaiting_payment", "Order placed, payment on hold"),
+            Map.entry("processing", "Being prepared by our artisans"),
+            Map.entry("packed", "Packed and ready to ship"),
+            Map.entry("shipped", "Shipped"),
+            Map.entry("in_transit", "In transit"),
+            Map.entry("dispatched", "Shipped"),
+            Map.entry("delivered", "Delivered"),
+            Map.entry("cancelled", "Cancelled"),
+            Map.entry("preorder_placed", "Pre-order placed"),
+            Map.entry("sourcing", "Sourcing from our weavers"),
+            Map.entry("received", "Received, packing for dispatch"),
+            Map.entry("cancelled_refunded", "Cancelled and refunded"));
 
     private final ProductRepository products;
     private final ReviewRepository reviews;
@@ -268,7 +275,7 @@ public class StoreService {
     public List<Map<String, Object>> listProducts() {
         Instant cutoff = Instant.now().minus(Duration.ofDays(SOLD_VISIBLE_DAYS));
         List<Product> visible = products.findAll().stream()
-                .filter(p -> !(p.getStock() <= 0 && p.getSoldOutAt() != null && p.getSoldOutAt().isBefore(cutoff)))
+                .filter(p -> !(p.getStock() <= 0 && !p.isPreorderEnabled() && p.getSoldOutAt() != null && p.getSoldOutAt().isBefore(cutoff)))
                 .sorted(Comparator.comparing(Product::getId)).toList();
         Set<String> loved = Popularity.topIds(visible, Popularity.MOST_LOVED_COUNT);
         return visible.stream().map(p -> {
@@ -326,6 +333,8 @@ public class StoreService {
         m.put("createdAt", p.getCreatedAt() == null ? "" : p.getCreatedAt().toString());
         m.put("featured", p.isFeatured());
         m.put("bestseller", p.isBestseller());
+        m.put("preorderEnabled", p.isPreorderEnabled());
+        m.put("preorderLeadDays", p.getPreorderLeadDays());
         m.put("popularityScore", p.getPopularityScore());
         m.put("featuredOrder", p.getFeaturedOrder());
         m.put("soldOutAt", p.getSoldOutAt() == null ? "" : p.getSoldOutAt().toString());
@@ -473,6 +482,7 @@ public class StoreService {
                 x.put("name", l.getName());
                 x.put("price", l.getPrice());
                 x.put("qty", l.getQty());
+                x.put("preorder", l.isPreorder());
                 x.put("reviewed", reviewed.contains(o.getNumber() + "|" + l.getProductId()));
                 return x;
             }).toList());
@@ -555,15 +565,19 @@ public class StoreService {
         // Check stock using prices from the server, then reserve it.
         List<Product> found = new ArrayList<>();
         List<Integer> quantities = new ArrayList<>();
+        List<Boolean> pres = new ArrayList<>();
         for (Map<String, Object> it : items) {
             Product p = products.findById(str(it, "id")).orElseThrow(() ->
                     new ApiException(HttpStatus.BAD_REQUEST, "One of the pieces is no longer available."));
             int qty = Math.max(1, Math.min(20, intOf(it.get("qty"), 1)));
-            if (p.getStock() < qty) {
+            // A sold-out piece with pre-order switched on is taken as a pre-order: no stock is needed.
+            boolean pre = p.getStock() <= 0 && p.isPreorderEnabled();
+            if (!pre && p.getStock() < qty) {
                 throw new ApiException(HttpStatus.CONFLICT, p.getName() + " has only " + p.getStock() + " left.");
             }
             found.add(p);
             quantities.add(qty);
+            pres.add(pre);
         }
 
         int subtotal = 0;
@@ -597,12 +611,26 @@ public class StoreService {
         order.setCustomerPhone(clip(c.get("phone"), 20));
         order.setCustomerLine(clip(c.get("line"), 300));
         order.setCustomerPin(pin);
+        int leadDays = 0;
         for (int i = 0; i < found.size(); i++) {
             Product p = found.get(i);
-            p.setStock(p.getStock() - quantities.get(i));
-            if (p.getStock() == 0) p.setSoldOutAt(Instant.now());
-            products.save(p);
-            order.getLines().add(new OrderLine(order, p.getId(), p.getName(), p.getPrice(), quantities.get(i)));
+            boolean pre = pres.get(i);
+            if (pre) {
+                leadDays = Math.max(leadDays, p.getPreorderLeadDays());
+            } else {
+                p.setStock(p.getStock() - quantities.get(i));
+                if (p.getStock() == 0) p.setSoldOutAt(Instant.now());
+                products.save(p);
+            }
+            OrderLine line = new OrderLine(order, p.getId(), p.getName(), p.getPrice(), quantities.get(i));
+            line.setPreorder(pre);
+            order.getLines().add(line);
+        }
+        if (pres.contains(true)) {
+            order.setOrderType("PREORDER");
+            order.setExpectedDispatch(LocalDate.now(ZoneId.of("Asia/Kolkata")).plusDays(leadDays));
+        } else {
+            order.setOrderType("STANDARD");
         }
         order.getTimeline().add(new OrderEvent(order, "awaiting_payment"));
         // Online payment: create the Razorpay order before saving. If that fails, the transaction rolls back (stock too).
@@ -656,8 +684,9 @@ public class StoreService {
     /** Moves an order that is waiting for payment to "processing" and sends the confirmation email. */
     private void markPaid(StoreOrder o, String paymentId) {
         o.setPaymentId(paymentId);
-        o.setStatus("processing");
-        o.getTimeline().add(new OrderEvent(o, "processing"));
+        String next = o.isPreorder() ? "preorder_placed" : "processing";
+        o.setStatus(next);
+        o.getTimeline().add(new OrderEvent(o, next));
         orders.save(o);
         mailer.orderConfirmation(o);
     }
@@ -706,8 +735,10 @@ public class StoreService {
         m.put("number", o.getNumber());
         m.put("status", o.getStatus());
         m.put("statusLabel", STATUS_LABEL.getOrDefault(o.getStatus(), o.getStatus()));
+        m.put("orderType", o.getOrderType());
+        m.put("expectedDispatch", o.getExpectedDispatch() == null ? "" : o.getExpectedDispatch().toString());
         m.put("lines", o.getLines().stream().map(l -> Map.of(
-                "id", l.getProductId(), "name", l.getName(), "price", l.getPrice(), "qty", l.getQty())).toList());
+                "id", l.getProductId(), "name", l.getName(), "price", l.getPrice(), "qty", l.getQty(), "preorder", l.isPreorder())).toList());
         m.put("subtotal", o.getSubtotal());
         m.put("discount", o.getDiscount());
         m.put("couponCode", o.getCouponCode() == null ? "" : o.getCouponCode());
@@ -878,6 +909,8 @@ public class StoreService {
         p.setSoldOutAt(newStock > 0 ? null : (p.getSoldOutAt() == null ? Instant.now() : p.getSoldOutAt()));
         p.setFeatured(boolOf(body.get("featured")));
         p.setBestseller(boolOf(body.get("bestseller")));
+        p.setPreorderEnabled(boolOf(body.get("preorderEnabled")));
+        p.setPreorderLeadDays(Math.max(1, Math.min(60, intOf(body.get("preorderLeadDays"), 12))));
         Object order = body.get("featuredOrder");
         p.setFeaturedOrder(order == null || String.valueOf(order).trim().isEmpty() ? null : intOf(order, 0));
         p.setFabric(clip(body.get("fabric"), 80));
@@ -913,12 +946,44 @@ public class StoreService {
     /** Puts an order's quantities back into stock and clears the sold-out date for pieces that are available again. */
     private void restoreStock(StoreOrder o) {
         for (OrderLine l : o.getLines()) {
+            if (l.isPreorder()) continue; // pre-order pieces were never taken from stock
             products.findById(l.getProductId()).ifPresent(p -> {
                 p.setStock(p.getStock() + l.getQty());
                 if (p.getStock() > 0) p.setSoldOutAt(null);
                 products.save(p);
             });
         }
+    }
+
+    /** Customer cancels a pre-order that has not been sourced yet. Refund is given back by the team. */
+    @Transactional
+    public Map<String, Object> cancelPreorder(AppUser u, String number) {
+        StoreOrder o = orders.findByNumber(number).filter(x -> u.getId().equals(x.getUserId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Order not found."));
+        if (!o.isPreorder() || !"preorder_placed".equals(o.getStatus())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "This pre-order can no longer be cancelled online. Please contact us.");
+        }
+        moveToRefunded(o);
+        return orderView(o);
+    }
+
+    /** Staff: the piece cannot be re-sourced. Marks the pre-order cancelled and refunded, and emails the customer. */
+    @Transactional
+    public Map<String, Object> unableToSource(String number) {
+        StoreOrder o = orders.findByNumber(number).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Not found"));
+        if (!o.isPreorder()) throw new ApiException(HttpStatus.BAD_REQUEST, "Only pre-orders can be marked unable to source.");
+        if ("delivered".equals(o.getStatus()) || "cancelled_refunded".equals(o.getStatus())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "This order is already closed.");
+        }
+        moveToRefunded(o);
+        return orderView(o);
+    }
+
+    private void moveToRefunded(StoreOrder o) {
+        o.setStatus("cancelled_refunded");
+        o.getTimeline().add(new OrderEvent(o, "cancelled_refunded"));
+        orders.save(o);
+        mailer.statusUpdate(o, STATUS_LABEL.get("cancelled_refunded"));
     }
 
     @Transactional
