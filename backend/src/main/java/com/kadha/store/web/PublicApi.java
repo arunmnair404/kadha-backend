@@ -3,6 +3,7 @@ package com.kadha.store.web;
 import com.kadha.store.domain.AppUser;
 import com.kadha.store.service.ApiException;
 import com.kadha.store.service.Page;
+import com.kadha.store.service.Popularity;
 import com.kadha.store.service.SiteSettings;
 import com.kadha.store.service.StoreService;
 import org.springframework.http.HttpStatus;
@@ -19,8 +20,11 @@ public class PublicApi {
 
     private final StoreService store;
 
-    public PublicApi(StoreService store) {
+    private final Popularity popularity;
+
+    public PublicApi(StoreService store, Popularity popularity) {
         this.store = store;
+        this.popularity = popularity;
     }
 
     // ----- catalogue -----
@@ -28,6 +32,19 @@ public class PublicApi {
     @GetMapping("/products")
     public List<Map<String, Object>> products() {
         return store.listProducts();
+    }
+
+    /** Top pieces by the last 30 days' activity: in stock, or sold within 7 days. */
+    @GetMapping("/products/most-loved")
+    public List<Map<String, Object>> mostLoved(@RequestParam(value = "limit", defaultValue = "6") int limit) {
+        return store.mostLoved(limit);
+    }
+
+    /** Counts a page view ("view") or a wishlist add ("wish"). */
+    @PostMapping("/products/{id}/events")
+    public ResponseEntity<Void> event(@PathVariable String id, @RequestBody Map<String, String> body) {
+        popularity.record(id, body.get("type"));
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/products/{id}")

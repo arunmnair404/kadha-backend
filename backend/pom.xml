@@ -49,6 +49,11 @@
       <artifactId>h2</artifactId>
       <scope>runtime</scope>
     </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
     <!-- WebP encoder for photo uploads (pure Java ImageIO plugin). -->
     <dependency>
       <groupId>org.sejda.imageio</groupId>

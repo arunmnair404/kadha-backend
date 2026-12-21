@@ -266,8 +266,31 @@ public class StoreService {
     // ---------- products ----------
 
     public List<Map<String, Object>> listProducts() {
-        return products.findAll().stream().sorted(Comparator.comparing(Product::getId)).map(this::productView).toList();
+        Instant cutoff = Instant.now().minus(Duration.ofDays(SOLD_VISIBLE_DAYS));
+        List<Product> visible = products.findAll().stream()
+                .filter(p -> !(p.getStock() <= 0 && p.getSoldOutAt() != null && p.getSoldOutAt().isBefore(cutoff)))
+                .sorted(Comparator.comparing(Product::getId)).toList();
+        Set<String> loved = Popularity.topIds(visible, Popularity.MOST_LOVED_COUNT);
+        return visible.stream().map(p -> {
+            Map<String, Object> m = new LinkedHashMap<>(productView(p));
+            m.put("mostLoved", loved.contains(p.getId()));
+            return m;
+        }).toList();
     }
+
+    /** Most loved pieces: in stock, or sold within the last 7 days (so the row can show them as sold). */
+    public List<Map<String, Object>> mostLoved(int limit) {
+        Instant cutoff = Instant.now().minus(Duration.ofDays(SOLD_VISIBLE_DAYS));
+        return products.findAll().stream()
+                .filter(p -> p.getPopularityScore() > 0)
+                .filter(p -> p.getStock() > 0 || (p.getSoldOutAt() != null && !p.getSoldOutAt().isBefore(cutoff)))
+                .sorted(Comparator.comparingDouble(Product::getPopularityScore).reversed().thenComparing(Product::getId))
+                .limit(Math.max(1, Math.min(limit, 12)))
+                .map(this::productView).toList();
+    }
+
+    /** How long a sold-out piece stays in the catalogue. */
+    public static final int SOLD_VISIBLE_DAYS = 7;
 
     public Map<String, Object> productDetail(String id) {
         Product p = products.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Not found"));
@@ -301,6 +324,8 @@ public class StoreService {
         m.put("photos", new ArrayList<>(p.getPhotos()));
         m.put("video", p.getVideo());
         m.put("createdAt", p.getCreatedAt() == null ? "" : p.getCreatedAt().toString());
+        m.put("featured", p.isFeatured());
+        m.put("soldOutAt", p.getSoldOutAt() == null ? "" : p.getSoldOutAt().toString());
         // Every piece starts at 5 stars; once customers' reviews are approved, the average takes over.
         List<Review> approved = p.getReviews().stream().filter(Review::isApproved).toList();
         double avg = approved.stream().mapToInt(Review::getRating).average().orElse(5);
@@ -572,6 +597,7 @@ public class StoreService {
         for (int i = 0; i < found.size(); i++) {
             Product p = found.get(i);
             p.setStock(p.getStock() - quantities.get(i));
+            if (p.getStock() == 0) p.setSoldOutAt(Instant.now());
             products.save(p);
             order.getLines().add(new OrderLine(order, p.getId(), p.getName(), p.getPrice(), quantities.get(i)));
         }
@@ -844,7 +870,10 @@ public class StoreService {
         p.setName(name);
         p.setCategory(clip(body.get("category"), 20).isEmpty() ? "silk" : clip(body.get("category"), 20));
         p.setPrice(Math.max(0, intOf(body.get("price"), 0)));
-        p.setStock(Math.max(0, intOf(body.get("stock"), 0)));
+        int newStock = Math.max(0, intOf(body.get("stock"), 0));
+        p.setStock(newStock);
+        p.setSoldOutAt(newStock > 0 ? null : (p.getSoldOutAt() == null ? Instant.now() : p.getSoldOutAt()));
+        p.setFeatured(boolOf(body.get("featured")));
         p.setFabric(clip(body.get("fabric"), 80));
         p.setWeave(clip(body.get("weave"), 120));
         p.setWeight(clip(body.get("weight"), 120));

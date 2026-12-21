@@ -59,6 +59,15 @@ public class Product {
     @Column(name = "url", length = 500)
     private List<String> photos = new ArrayList<>();
 
+    // Shown in the "Featured" homepage row when set in the admin.
+    private boolean featured;
+
+    // When the last piece sold. Sold pieces stay visible for 7 days, then drop out of the catalogue.
+    private Instant soldOutAt;
+
+    // Recalculated nightly from the last 30 days (see Popularity).
+    private double popularityScore;
+
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("createdAt ASC")
     private List<Review> reviews = new ArrayList<>();
@@ -107,4 +116,13 @@ public class Product {
     public void setPhotos(List<String> photos) { this.photos = photos; }
     public List<Review> getReviews() { return reviews; }
     public void setReviews(List<Review> reviews) { this.reviews = reviews; }
+
+    public boolean isFeatured() { return featured; }
+    public void setFeatured(boolean featured) { this.featured = featured; }
+
+    public Instant getSoldOutAt() { return soldOutAt; }
+    public void setSoldOutAt(Instant soldOutAt) { this.soldOutAt = soldOutAt; }
+
+    public double getPopularityScore() { return popularityScore; }
+    public void setPopularityScore(double popularityScore) { this.popularityScore = popularityScore; }
 }
