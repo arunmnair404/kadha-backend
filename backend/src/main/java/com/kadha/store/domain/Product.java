@@ -63,6 +63,9 @@ public class Product {
     // Wrapper types so existing rows migrate cleanly (a NOT NULL column cannot be added to a filled table).
     private Boolean featured;
 
+    // Position in "The Edit" on the homepage (lowest first). Empty means not ordered.
+    private Integer featuredOrder;
+
     // When the last piece sold. Sold pieces stay visible for 7 days, then drop out of the catalogue.
     private Instant soldOutAt;
 
@@ -126,4 +129,7 @@ public class Product {
 
     public double getPopularityScore() { return popularityScore == null ? 0 : popularityScore; }
     public void setPopularityScore(double popularityScore) { this.popularityScore = popularityScore; }
+
+    public Integer getFeaturedOrder() { return featuredOrder; }
+    public void setFeaturedOrder(Integer featuredOrder) { this.featuredOrder = featuredOrder; }
 }

@@ -326,6 +326,7 @@ public class StoreService {
         m.put("createdAt", p.getCreatedAt() == null ? "" : p.getCreatedAt().toString());
         m.put("featured", p.isFeatured());
         m.put("popularityScore", p.getPopularityScore());
+        m.put("featuredOrder", p.getFeaturedOrder());
         m.put("soldOutAt", p.getSoldOutAt() == null ? "" : p.getSoldOutAt().toString());
         // Every piece starts at 5 stars; once customers' reviews are approved, the average takes over.
         List<Review> approved = p.getReviews().stream().filter(Review::isApproved).toList();
@@ -875,6 +876,8 @@ public class StoreService {
         p.setStock(newStock);
         p.setSoldOutAt(newStock > 0 ? null : (p.getSoldOutAt() == null ? Instant.now() : p.getSoldOutAt()));
         p.setFeatured(boolOf(body.get("featured")));
+        Object order = body.get("featuredOrder");
+        p.setFeaturedOrder(order == null || String.valueOf(order).trim().isEmpty() ? null : intOf(order, 0));
         p.setFabric(clip(body.get("fabric"), 80));
         p.setWeave(clip(body.get("weave"), 120));
         p.setWeight(clip(body.get("weight"), 120));
@@ -905,6 +908,17 @@ public class StoreService {
      * Updates an order's status and, when given, its courier details. A null tracking number leaves the
      * current one unchanged; an empty string clears it. The courier defaults to India Post when a number is set.
      */
+    /** Puts an order's quantities back into stock and clears the sold-out date for pieces that are available again. */
+    private void restoreStock(StoreOrder o) {
+        for (OrderLine l : o.getLines()) {
+            products.findById(l.getProductId()).ifPresent(p -> {
+                p.setStock(p.getStock() + l.getQty());
+                if (p.getStock() > 0) p.setSoldOutAt(null);
+                products.save(p);
+            });
+        }
+    }
+
     @Transactional
     public Map<String, Object> setOrderStatus(String number, String status, String trackingNumber, String courier) {
         StoreOrder o = orders.findByNumber(number).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Not found"));
@@ -918,6 +932,8 @@ public class StoreService {
             o.setCourier(tn.isEmpty() ? null : (c.isEmpty() ? "India Post" : c));
         }
         if (!status.equals(o.getStatus())) {
+            // A cancelled order gives its pieces back to stock (stock was reserved when the order was placed).
+            if ("cancelled".equals(status)) restoreStock(o);
             o.setStatus(status);
             o.getTimeline().add(new OrderEvent(o, status));
             orders.save(o);
