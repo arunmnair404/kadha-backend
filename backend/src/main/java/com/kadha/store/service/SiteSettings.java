@@ -26,7 +26,7 @@ public record SiteSettings(
                          String loomLabel, String loomLink) {
         public static TopBar defaults() {
             return new TopBar("INR (₹)", "+91 (0) 80 4920 1888", "Bespoke Drapery Studio",
-                    "FREE SHIPPING ACROSS INDIA · DELIVERED IN 7 DAYS",
+                    "FREE SHIPPING ACROSS KERALA · DELIVERED IN 7 DAYS",
                     "Loom Visits", "#");
         }
     }
