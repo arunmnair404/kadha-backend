@@ -161,7 +161,8 @@ public class EmailService {
         String body = "A new order has been placed on " + storeName + ".\n\n"
                 + "Order number: " + o.getNumber() + (o.isPreorder() ? " (PRE-ORDER, dispatch by " + o.getExpectedDispatch() + ")" : "") + "\n"
                 + "Customer: " + o.getCustomerName() + " · " + o.getCustomerEmail() + " · " + o.getCustomerPhone() + "\n"
-                + "Deliver to: " + o.getCustomerLine() + ", PIN " + o.getCustomerPin() + "\n\n"
+                + "Deliver to: " + o.getCustomerLine() + ", " + (o.getCustomerCity() == null ? "" : o.getCustomerCity() + ", ")
+                + (o.getCustomerState() == null ? "" : o.getCustomerState() + ", ") + "PIN " + o.getCustomerPin() + "\n\n"
                 + items + "\nTotal: " + rupees(o.getTotal()) + "\n"
                 + paymentLine(o) + "\n";
         enqueue(to, "New order " + o.getNumber() + " from " + o.getCustomerName(), body);

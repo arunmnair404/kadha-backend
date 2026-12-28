@@ -473,6 +473,8 @@ public class StoreService {
                     "name", clip(a.get("name"), 80),
                     "phone", clip(a.get("phone"), 20),
                     "line", clip(a.get("line"), 300),
+                    "city", clip(a.get("city"), 80),
+                    "state", clip(a.get("state"), 80),
                     "pin", clip(a.get("pin"), 6)));
         }
         u.setAddressesJson(write(cleaned));
@@ -623,6 +625,8 @@ public class StoreService {
         order.setCustomerPhone(clip(c.get("phone"), 20));
         order.setCustomerLine(clip(c.get("line"), 300));
         order.setCustomerPin(pin);
+        order.setCustomerCity(clip(c.get("city"), 80));
+        order.setCustomerState(clip(c.get("state"), 80));
         int leadDays = 0;
         for (int i = 0; i < found.size(); i++) {
             Product p = found.get(i);
@@ -765,7 +769,9 @@ public class StoreService {
         m.put("courier", o.getCourier() == null ? "" : o.getCourier());
         m.put("customer", Map.of(
                 "name", o.getCustomerName(), "email", o.getCustomerEmail(), "phone", o.getCustomerPhone(),
-                "line", o.getCustomerLine(), "pin", o.getCustomerPin()));
+                "line", o.getCustomerLine(), "pin", o.getCustomerPin(),
+                "city", o.getCustomerCity() == null ? "" : o.getCustomerCity(),
+                "state", o.getCustomerState() == null ? "" : o.getCustomerState()));
         m.put("timeline", o.getTimeline().stream().map(e -> Map.of(
                 "status", e.getStatus(), "at", e.getAt().toString())).toList());
         m.put("createdAt", o.getCreatedAt().toString());

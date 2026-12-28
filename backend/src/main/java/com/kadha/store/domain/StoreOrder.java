@@ -39,6 +39,10 @@ public class StoreOrder {
     private String customerLine;
     @Column(length = 6)
     private String customerPin;
+    @Column(length = 80)
+    private String customerCity;
+    @Column(length = 80)
+    private String customerState;
 
     private Instant createdAt = Instant.now();
 
@@ -94,6 +98,10 @@ public class StoreOrder {
     public void setCustomerPhone(String v) { this.customerPhone = v; }
     public String getCustomerLine() { return customerLine; }
     public void setCustomerLine(String v) { this.customerLine = v; }
+    public String getCustomerCity() { return customerCity; }
+    public void setCustomerCity(String v) { this.customerCity = v; }
+    public String getCustomerState() { return customerState; }
+    public void setCustomerState(String v) { this.customerState = v; }
     public String getCustomerPin() { return customerPin; }
     public void setCustomerPin(String v) { this.customerPin = v; }
     public String getOrderType() { return orderType == null ? "STANDARD" : orderType; }
