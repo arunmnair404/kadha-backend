@@ -299,12 +299,23 @@ public class StoreService {
     /** How long a sold-out piece stays in the catalogue. */
     public static final int SOLD_VISIBLE_DAYS = 7;
 
+    private static int similarity(Product a, Product b) {
+        int score = 0;
+        if (a.getCluster() != null && a.getCluster().equalsIgnoreCase(b.getCluster() == null ? "" : b.getCluster())) score += 4;
+        if (a.getFabric() != null && a.getFabric().equalsIgnoreCase(b.getFabric() == null ? "" : b.getFabric())) score += 2;
+        if (a.getOccasion() != null && a.getOccasion().equalsIgnoreCase(b.getOccasion() == null ? "" : b.getOccasion())) score += 1;
+        return score;
+    }
+
     public Map<String, Object> productDetail(String id) {
         Product p = products.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Not found"));
         Map<String, Object> out = new LinkedHashMap<>(productView(p));
         out.put("reviews", p.getReviews().stream().filter(Review::isApproved).map(this::reviewView).toList());
+        // Similar pieces: same collection first, then same fabric and occasion. Only pieces that can be bought.
         List<Map<String, Object>> also = products.findAll().stream()
-                .filter(x -> !x.getId().equals(p.getId()) && p.getFabric() != null && p.getFabric().equals(x.getFabric()))
+                .filter(x -> !x.getId().equals(p.getId()) && (x.getStock() > 0 || x.isPreorderEnabled()))
+                .filter(x -> similarity(p, x) > 0)
+                .sorted(Comparator.comparingInt((Product x) -> similarity(p, x)).reversed().thenComparing(Product::getId))
                 .limit(4).map(this::productView).toList();
         out.put("alsoLike", also);
         return out;
@@ -334,6 +345,7 @@ public class StoreService {
         m.put("featured", p.isFeatured());
         m.put("bestseller", p.isBestseller());
         m.put("preorderEnabled", p.isPreorderEnabled());
+        m.put("sareeLength", p.getSareeLength() == null ? "" : p.getSareeLength());
         m.put("preorderLeadDays", p.getPreorderLeadDays());
         m.put("popularityScore", p.getPopularityScore());
         m.put("featuredOrder", p.getFeaturedOrder());
@@ -637,6 +649,8 @@ public class StoreService {
         // The id must be set before save(): save() can return a new managed copy.
         if (razorpay.enabled()) order.setRazorpayOrderId(razorpay.createOrder(order.getNumber(), total));
         orders.save(order);
+        // Staff alert: one email per configured address, whatever the payment state.
+        for (String to : getSettings().orderAlertEmails()) mailer.orderAlert(order, to);
         if (user != null) mailer.clearCart(user.getId());
 
         if (razorpay.enabled()) {
@@ -910,6 +924,7 @@ public class StoreService {
         p.setFeatured(boolOf(body.get("featured")));
         p.setBestseller(boolOf(body.get("bestseller")));
         p.setPreorderEnabled(boolOf(body.get("preorderEnabled")));
+        p.setSareeLength(clip(body.get("sareeLength"), 80));
         p.setPreorderLeadDays(Math.max(1, Math.min(60, intOf(body.get("preorderLeadDays"), 12))));
         Object order = body.get("featuredOrder");
         p.setFeaturedOrder(order == null || String.valueOf(order).trim().isEmpty() ? null : intOf(order, 0));

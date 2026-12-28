@@ -9,11 +9,14 @@ public record SiteSettings(
         int giftWrapPrice,
         Map<String, Coupon> coupons,
         List<DeliveryZone> delivery,
-        TopBar topBar) {
+        TopBar topBar,
+        List<String> orderAlertEmails) {
 
     public SiteSettings {
         // Settings saved before the top bar existed have no topBar; fill in the original wording.
         if (topBar == null) topBar = TopBar.defaults();
+        // Addresses that get an email each time an order is placed. Empty means no alerts.
+        if (orderAlertEmails == null) orderAlertEmails = List.of();
     }
 
     public record Sale(String title, String endsAt) {}
@@ -37,6 +40,7 @@ public record SiteSettings(
                 0,
                 Map.of(),
                 List.of(new DeliveryZone("", "All India", "7 days", 0)),
-                TopBar.defaults());
+                TopBar.defaults(),
+                List.of());
     }
 }

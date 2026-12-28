@@ -153,6 +153,20 @@ public class EmailService {
                 + date + ". We'll update you at every step.\n\n";
     }
 
+    /** Staff alert sent when an order is placed. One email per configured address. */
+    public void orderAlert(StoreOrder o, String to) {
+        StringBuilder items = new StringBuilder();
+        o.getLines().forEach(l -> items.append("  ").append(l.getName()).append(" × ").append(l.getQty())
+                .append(l.isPreorder() ? " (pre-order)" : "").append("  ").append(rupees(l.getPrice() * l.getQty())).append("\n"));
+        String body = "A new order has been placed on " + storeName + ".\n\n"
+                + "Order number: " + o.getNumber() + (o.isPreorder() ? " (PRE-ORDER, dispatch by " + o.getExpectedDispatch() + ")" : "") + "\n"
+                + "Customer: " + o.getCustomerName() + " · " + o.getCustomerEmail() + " · " + o.getCustomerPhone() + "\n"
+                + "Deliver to: " + o.getCustomerLine() + ", PIN " + o.getCustomerPin() + "\n\n"
+                + items + "\nTotal: " + rupees(o.getTotal()) + "\n"
+                + paymentLine(o) + "\n";
+        enqueue(to, "New order " + o.getNumber() + " from " + o.getCustomerName(), body);
+    }
+
     public void orderConfirmation(StoreOrder o) {
         StringBuilder items = new StringBuilder();
         o.getLines().forEach(l -> items.append("  ").append(l.getName()).append(" × ").append(l.getQty())

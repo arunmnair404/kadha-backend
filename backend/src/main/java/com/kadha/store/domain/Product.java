@@ -66,6 +66,10 @@ public class Product {
     // Hand-picked Bestseller tag, set in the admin. Not calculated automatically.
     private Boolean bestseller;
 
+    // Shown on the product page only when the admin has entered it.
+    @Column(length = 80)
+    private String sareeLength;
+
     // Pre-orders for a sold-out piece that can be re-sourced. Lead days default to 12 when empty.
     private Boolean preorderEnabled;
     private Integer preorderLeadDays;
@@ -127,6 +131,9 @@ public class Product {
     public void setPhotos(List<String> photos) { this.photos = photos; }
     public List<Review> getReviews() { return reviews; }
     public void setReviews(List<Review> reviews) { this.reviews = reviews; }
+
+    public String getSareeLength() { return sareeLength; }
+    public void setSareeLength(String v) { this.sareeLength = v; }
 
     public boolean isPreorderEnabled() { return Boolean.TRUE.equals(preorderEnabled); }
     public void setPreorderEnabled(boolean v) { this.preorderEnabled = v; }
